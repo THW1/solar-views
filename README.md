@@ -13,7 +13,7 @@ Sister project: [Star Views](https://github.com/THW1/star-views), the night sky 
 
     sudo dnf install git python3-numpy python3-scipy python3-pillow
     git clone https://github.com/THW1/solar-views && cd solar-views
-    ./get_maps.sh                                      # downloads maps, 3D shapes and stars; again after 0.7
+    ./get_maps.sh                                      # maps, 3D shapes, stars; run again when updating to 0.7
     kpackagetool6 -t Plasma/Wallpaper -i package       # update: -u instead of -i
 
 - **Background:** right-click the desktop > Desktop and Wallpaper > Wallpaper type "Solar Views"
@@ -60,7 +60,7 @@ total there. The times for Jupiter are those on the spot; telescopes on Earth se
 ## Living worlds
 
 - **Io:** eight volcanic plumes at their real places, 90 to 385 km high, in orbit and hovering view. On the night side their
-  tops still catch the Sun. No known plume can be seen from the landing sites, so the one on the horizon there is invented.
+  tops still catch the Sun. None of them can be seen from the landing sites, so the one on the horizon there is invented.
   All of them erupt all the time; in reality many rest for years.
 - **Enceladus:** the geysers at the south pole, in orbit and hovering view. They shine when the Sun is behind them, and grow
   stronger the farther Enceladus is from Saturn. The hovering view has south at the top to keep them in the picture.
