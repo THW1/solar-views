@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # === CONTEXT ===
-# Purpose:     Compile the shaders and pack the installable wallpaper archive.
+# Purpose:     Compile the shaders into package/contents/shaders.
 # Constraints: Needs qsb (Fedora: dnf provides "*/qsb*") or pyside6-qsb. Only needed after shader edits;
-#              the archive already contains the compiled file.
+#              the repository already contains the compiled files.
 # Invariants:  GLSL 330 / ES 300 are the minimum, view.frag uses integer hashing.
 # === END CONTEXT ===
 set -euo pipefail

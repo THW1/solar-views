@@ -7,13 +7,14 @@
 #              and a wallpaper needs ~0.1 deg, not arc-seconds.
 #              Fitted in equinoctial elements, because e and i are near zero for most moons and
 #              the classical angles become undefined there.
-#              Charon needs no fit: it is locked to Pluto, one angle and one rate describe both
-#              (see ephemeris.mjs). The Moon gets more and faster terms: the Sun's pull shifts it by
+#              Charon: angle and rate fitted once to tests/horizons.json, not by this script; it is
+#              locked to Pluto, so they describe both (see ephemeris.mjs). The Moon gets more and faster terms: the Sun's pull shifts it by
 #              more than a degree within weeks.
 # Constraints: Needs ref.so built from Stellarium's sources (see README, "Rebuilding").
 # Usage:       fit_moons.py ref.so [names...]   prints lines for moons.mjs
 # Invariants:  Frame must match ephemeris.mjs: x = ascending node of the planet equator on the
-#              ICRF equator, z = planet north pole. Time unit: days from J2000 (TT).
+#              ICRF equator, z = the pole about which the planet turns eastward (Uranus: IAU
+#              south pole). Time unit: days from J2000 (TT).
 #              tests/dump_reference.py executes this file up to the definition of equinoctial(): the
 #              library, frames, MOONS and states() must stay above it, the fit itself below it.
 # Related:     reads tests/horizons.json (Triton).

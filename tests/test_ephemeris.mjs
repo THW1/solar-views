@@ -2,8 +2,8 @@
 // Purpose:     Check ephemeris.mjs against independent sources and check the two time modes.
 // Decisions:   Moon truth = positions from the full theories, dumped by tests/dump_reference.py (same
 //              theories as the fit, but other dates and the full JS path), plus JPL Horizons vectors in
-//              tests/horizons.json as a source independent of the fit (except Triton, which is fitted
-//              to them). Sun truth and the Moon's libration = astronomy-engine.
+//              tests/horizons.json as a source independent of the fit (except Triton and Charon,
+//              which are fitted to them). Sun truth and the Moon's libration = astronomy-engine.
 // Constraints: arguments: reference.json from tests/dump_reference.py and the path of the npm package
 //              astronomy-engine. Needs TZ=Europe/Berlin, the clock-change test uses its dates.
 // === END CONTEXT ===

@@ -2,7 +2,8 @@
 // Purpose:     Noise, terrain heights and height-map access, shared by all three shaders.
 // Invariants:  bake.frag, ground.frag and view.frag must see the same heights, or shading and shadows
 //              detach from the shape; that is why this lives in one include.
-// Limitations: The map ends 45 km from the observer (TILE); rays must stop before.
+// Limitations: The map ends 45 km from the observer (TILE). View rays stop before it; shadow rays may run
+//              past it and then see the heights at the edge.
 // === END CONTEXT ===
 // Height map: one square tile per colour channel, all centred on the observer (half width in metres)
 const float TILE[4] = float[4](250.0, 1400.0, 8000.0, 45000.0);

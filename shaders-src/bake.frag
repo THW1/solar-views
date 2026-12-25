@@ -3,7 +3,7 @@
 // === CONTEXT ===
 // Purpose:     Render the terrain height map once per body; ground.frag and view.frag read it.
 // Decisions:   The landscape is static, only light moves. Evaluating the noise during ray marching
-//              cost ~25x more per frame and would stall the desktop on integrated GPUs at 4K.
+//              cost 10-20x more per redraw in sunlight and would stall the desktop on integrated GPUs at 4K.
 // Constraints: Target must be a float texture (RGBA32F); heights reach several km at < 1 m steps.
 //              Alpha carries heights too, so the item must not be blended (blending: false).
 // === END CONTEXT ===
