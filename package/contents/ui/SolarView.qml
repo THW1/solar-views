@@ -7,6 +7,9 @@
 //              it changes (cursor blink in the lock screen, a widget); without the layer every such
 //              repaint ran the full shader again.
 //              Body changes happen behind a black cover, so half-loaded maps are never visible.
+//              The first use of the shaders can block the whole desktop for seconds while the driver
+//              compiles them (it keeps the result on disk). So the picture waits until a note is on
+//              screen. The plugin cannot tell whether the cache is filled, hence the note always shows.
 //              The tour position is derived from the clock, so all monitors and the lock screen agree.
 // Constraints: ShaderEffect maps uniforms by property name; names must equal those in the shaders.
 // Invariants:  stars.png needs smooth: false and mipmap: false (data texture).
@@ -35,15 +38,19 @@ Item {
     property string shownBody: ""
     property bool changing: false
     property int planetMapWidth: 1024
+    property bool started: false        // the note is on screen, the heavy work may begin
+    property bool opened: false         // the first picture has been shown
     property var s: null
-    readonly property bool ready: s !== null && !changing && [planetImg, bodyImg, extraImg, moonImg, starImg]
+    readonly property bool ready: started && s !== null && !changing && [planetImg, bodyImg, extraImg, moonImg, starImg]
                                       .every(i => i.status === Image.Ready || String(i.source) === "")
     readonly property size px: Qt.size(Math.max(1, Math.round(width * Screen.devicePixelRatio * renderScale)),
                                        Math.max(1, Math.round(height * Screen.devicePixelRatio * renderScale)))
 
     // CTX: Single place where time and settings turn into a picture; a new body is taken over only behind the closed cover.
     // Used-by: package/contents/ui/SolarView.qml::timer, package/contents/ui/SolarView.qml::cover
-    // Invariant: changing is assigned last, because it can close the cover at once and so re-enter this function.
+    // Invariant: changing is assigned last, because it can close the cover and so lead back here.
+    // Rejected: calling this directly from the cover - with a frozen clock the cover closes at once, inside the
+    // evaluation of ready, and ready then stays false for good. Hence Qt.callLater there.
     function refresh() {
         if (width < 1 || height < 1) return;
         const now = fixedTime > 0 ? new Date(fixedTime) : new Date();
@@ -58,7 +65,7 @@ Item {
         if (fresh || w > planetMapWidth) planetMapWidth = w;
         const pxPerSecond = s.rate * px.height / (2 * s.cam.tanV);
         timer.interval = Math.min(3000, Math.max(1000 / maxFps, 333 / pxPerSecond));
-        changing = b !== shownBody || view !== shownView;       // last: may close the cover and re-enter
+        changing = b !== shownBody || view !== shownView;       // last, see above
     }
     function v4(a, w) { return Qt.vector4d(a[0], a[1], a[2], w); }
     function moon(i) { return s && i < s.moons.length ? v4(s.moons[i], s.moons[i][3]) : Qt.vector4d(0, 0, 0, 0); }
@@ -71,7 +78,7 @@ Item {
     onTourMinutesChanged: refresh()
     onFixedTimeChanged: refresh()
     onPxChanged: refresh()
-    Component.onCompleted: refresh()
+    Component.onCompleted: { started = fixedTime > 0; refresh(); }
     Timer { id: timer; running: root.visible && root.fixedTime <= 0; repeat: true; onTriggered: root.refresh() }
 
     component Map: Image { visible: false; asynchronous: true; mipmap: true }
@@ -127,6 +134,7 @@ Item {
         id: fx
         anchors.fill: parent
         blending: false
+        visible: root.started
         layer.enabled: true
         layer.smooth: true
         layer.textureSize: root.px
@@ -175,9 +183,10 @@ Item {
         fragmentShader: "../shaders/view.frag.qsb"
     }
 
-    // CTX: Hides loading and body changes.
+    // CTX: Hides loading and body changes, and carries the note at the start.
     // Used-by: tests/test_view.py::cover
     // Invariant: last child of the root item; it has to paint over the picture, and the test finds it by position.
+    // The note is its first child for the same reason.
     Rectangle {
         id: cover
         anchors.fill: parent
@@ -185,6 +194,34 @@ Item {
         opacity: root.ready ? 0 : 1
         visible: opacity > 0
         Behavior on opacity { enabled: root.fixedTime <= 0; NumberAnimation { duration: 700 } }
-        onOpacityChanged: if (opacity === 1 && root.changing) root.refresh()
+        onOpacityChanged: {
+            if (opacity === 1 && root.changing) Qt.callLater(root.refresh);
+            if (opacity === 0) root.opened = true;
+        }
+
+        Text {
+            id: note
+            anchors.centerIn: parent
+            visible: !root.opened && root.fixedTime <= 0
+            opacity: 0
+            color: "#808080"
+            horizontalAlignment: Text.AlignHCenter
+            font.pixelSize: Math.max(12, root.height / 54)
+            text: "Preparing the view …\nThe first start can take a few seconds."
+        }
+        // Begins with the first frame on screen: an animation that ran before that would leave nothing to see.
+        // The pause lets the finished note reach the screen before the freeze.
+        SequentialAnimation {
+            id: intro
+            NumberAnimation { target: note; property: "opacity"; to: 1; duration: 300 }
+            PauseAnimation { duration: 60 }
+            ScriptAction { script: root.started = true }
+        }
+        Connections {
+            target: root.started ? null : root.Window.window
+            function onFrameSwapped() { if (!root.started && !intro.running) intro.start(); }
+        }
+        // Without a frame signal the picture must not stay black
+        Timer { interval: 3000; running: !root.started; onTriggered: root.started = true }
     }
 }

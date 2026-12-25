@@ -7,6 +7,8 @@ outer planets, in real time or following your day.
 
 More pictures and the settings behind them: [examples](examples/README.md).
 
+Sister project: [Star Views](https://github.com/THW1/star-views), the night sky of nearby star systems.
+
 ## Install
 
     sudo dnf install git python3-numpy python3-pillow
@@ -20,6 +22,9 @@ More pictures and the settings behind them: [examples](examples/README.md).
 - **Remove:** `kpackagetool6 -t Plasma/Wallpaper -r io.github.thw1.solarviews`
 
 If the picture does not change after an update: `systemctl --user restart plasma-plasmashell`.
+
+The very first start can freeze the desktop for a few seconds while the graphics driver prepares the shaders. It
+keeps the result, so later starts are faster.
 
 ## Settings
 
@@ -41,7 +46,8 @@ If the picture does not change after an update: `systemctl --user restart plasma
 - Landscapes near the ground are invented, in the style of each moon.
 - Night ground, stars and planetshine are brighter than a camera would show.
 - Titan: in realistic mode the haze hides everything from the ground. Day rhythm thins it so Saturn shows.
-- From Saturn's moons, except Iapetus, the rings are seen edge-on, as a thin line.
+- Saturn's rings are a thin line from Enceladus and Titan, which circle almost exactly in their plane. From Mimas
+  they are a narrow band, and from Iapetus they open up.
 - The clouds of the giant planets turn at roughly the right speed, but their position is arbitrary. Earth's
   clouds are one fixed picture.
 - Mars: its day is only 40 minutes longer than ours, so the realistic mode also gives a full day and night. The sky
@@ -78,7 +84,7 @@ Lowering the render resolution reduces both.
     examples/render.sh                            # renders the scenes of examples/scenes.txt
     ./build.sh                                    # after editing shaders-src/
     python3 tests/render.py out.png 1920x1080 surface io rhythm 2026-12-24T16:00
-    python3 tests/test_view.py                    # body changes, landscapes; needs PySide6
+    python3 tests/test_view.py                    # start, body changes, landscapes; needs PySide6
     python3 tests/bench.py package/contents/ui/SolarView.qml
     TZ=Europe/Berlin node tests/test_ephemeris.mjs <reference.json> <path to astronomy-engine>
 

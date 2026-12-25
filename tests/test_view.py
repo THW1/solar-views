@@ -9,7 +9,7 @@
 # Constraints: Needs PySide6 and an OpenGL driver; software Mesa works.
 # === END CONTEXT ===
 import datetime as dt, pathlib, sys, time
-from PySide6.QtCore import QObject, QUrl, qInstallMessageHandler
+from PySide6.QtCore import Qt, QUrl, qInstallMessageHandler
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQuick import QQuickView
 
@@ -28,6 +28,20 @@ def wait(cond, sec=60):
     assert cond(), "timeout"
 def luminance(v):
     im = v.grabWindow(); return [im.pixelColor(x, y).lightness() for x in range(0, 480, 8) for y in range(0, 270, 8)]
+
+# 0. Start: the note is fully visible before the picture is drawn for the first time, and never comes back
+v, r = make(body="mimas", view=0)
+cover = r.childItems()[-1]; note = cover.childItems()[0]
+picture = [c for c in r.childItems() if c.property("camRight")][0]
+frames = []                                          # note opacity and "picture drawn" for every frame shown
+v.frameSwapped.connect(lambda: frames.append((note.opacity(), picture.isVisible())), Qt.ConnectionType.DirectConnection)
+wait(lambda: r.property("opened"), 120)
+before = [o for o, drawn in frames if not drawn]
+assert len(before) > 3 and before[-1] == 1, f"note not on screen before the picture: {before[-3:]}"
+assert not note.isVisible()
+r.setProperty("body", "titan"); wait(lambda: cover.opacity() == 1); assert not note.isVisible()
+v.close()
+print("start note ok")
 
 # 1. Changing body or viewpoint: a new scene may only appear behind the closed cover, and must appear
 v, r = make(body="io", view=2)
@@ -48,6 +62,12 @@ assert seen == [("io", 2), ("titan", 2), ("titan", 0), ("saturn", 1), ("ganymede
 r.setProperty("body", "io"); app.processEvents(); r.setProperty("body", "callisto")
 wait(lambda: r.property("ready") and cover.opacity() == 0)
 assert r.property("shownBody") == "callisto"
+v.close()
+# ... also with a frozen clock, where the cover closes without a fade
+v, r = make(body="io", view=2, fixedTime=dt.datetime(2026, 12, 24, 14).timestamp()*1000); wait(lambda: r.property("ready"))
+for body, view in [("titan", 2), ("mimas", 0), ("saturn", 1)]:
+    r.setProperty("body", body); r.setProperty("view", view)
+    wait(lambda: r.property("ready") and r.property("shownBody") == body and r.property("shownView") == view)
 v.close()
 print("body changes ok")
 

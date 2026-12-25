@@ -51,6 +51,7 @@ Couplings that no import shows:
 - tools/fit_moons.py::frame → package/contents/code/ephemeris.mjs::starFrame (same world frame)
 - tests/dump_reference.py → tools/fit_moons.py::equinoctial (executes the file up to there)
 - examples/render.sh → tests/render.py (argument order)
+- tests/test_view.py → package/contents/ui/SolarView.qml::cover, package/contents/ui/SolarView.qml::note (position among the children)
 
 Adding a body touches: PLANETS or MOONS and LANDINGS in `ephemeris.mjs`, an orbit in `moons.mjs`, a branch in
 `terrain.glsl` and `ground.frag`, file lists in `get_maps.sh` and `make_textures.py`, the lists in `tests/test_view.py`,
@@ -67,6 +68,7 @@ See "Development" in `README.md`. Without a GPU: `LIBGL_ALWAYS_SOFTWARE=1 QSG_RH
 - Angles are radians; degrees appear only as literals and tables and are converted with `RAD` where they are used.
 
 ## Known limitations
-- Never run in a real Plasma session or on a GPU so far; everything was tested with software OpenGL.
+- Confirmed in a real Plasma session (Fedora, Radeon 880M) as wallpaper and lock screen. GPU load there is not
+  measured; the automated tests and all timings use software OpenGL.
 - Accuracy and simplifications: header of `ephemeris.mjs`; staged brightness: header of `view.frag`.
 - Fit range of the orbits: header of `tools/fit_moons.py`.
