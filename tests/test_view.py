@@ -50,7 +50,7 @@ print("body changes ok")
 
 # 3. The landscape is there right after start, whatever came before
 noon = dt.datetime(2026, 12, 24, 14).timestamp()*1000
-for body in ["io", "mimas", "europa"]:
+for body in ["io", "mimas", "europa", "mars", "triton"]:
     v, r = make(body=body, view=0, fixedTime=noon); wait(lambda: r.property("ready")); v.grabWindow()
     lum = luminance(v); rows = 34
     ground = [l for i, l in enumerate(lum) if i % rows > rows*0.8]
@@ -60,7 +60,7 @@ print("landscape ok")
 # 4. No mountain may reach the rows left out of the ground map
 import itertools
 from PySide6.QtGui import QImage
-for (w, h), body, west in itertools.product([(960, 270), (480, 300), (300, 480)], ["io", "europa", "ganymede", "callisto", "titan", "enceladus", "mimas", "iapetus"], [True, False]):
+for (w, h), body, west in itertools.product([(960, 270), (480, 300), (300, 480)], ["moon", "mars", "io", "europa", "ganymede", "callisto", "titan", "enceladus", "mimas", "iapetus", "miranda", "triton", "pluto", "charon"], [True, False]):
     pics = []
     for part in [1.0, 0.62]:
         v = QQuickView(); v.setResizeMode(QQuickView.SizeRootObjectToView); v.resize(w, h)

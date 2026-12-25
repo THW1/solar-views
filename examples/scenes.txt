@@ -1,0 +1,18 @@
+# name            view     body      time     moment            direction
+mars-sunset       surface  mars      rhythm   2026-12-24T17:45  west
+mars-mesas        surface  mars      rhythm   2026-12-24T09:30  east
+titan-surface     surface  titan     real     2026-12-31T19:00  west
+triton-neptune    hover    triton    rhythm   2026-12-24T14:00  west
+io-orbit          orbit    io        rhythm   2026-12-24T09:00  west
+titan-orbit       orbit    titan     rhythm   2026-12-24T16:00  west
+moon-eclipse      surface  moon      real     2028-12-31T17:52  west
+moon-earth        hover    moon      rhythm   2026-12-24T09:30  west
+io-sunset         surface  io        rhythm   2026-12-24T16:00  west
+ganymede-jupiter  surface  ganymede  rhythm   2026-12-24T10:00  west
+io-two-shadows    hover    io        real     2026-12-26T02:08  west
+mimas-saturn      hover    mimas     rhythm   2026-12-24T14:00  west
+saturn-orbit      orbit    saturn    rhythm   2026-12-24T10:00  west
+earth-orbit       orbit    earth     rhythm   2026-12-24T09:00  west
+miranda-uranus    surface  miranda   rhythm   2026-12-24T14:00  west
+pluto-charon      surface  pluto     rhythm   2026-12-24T13:00  west
+charon-pluto      hover    charon    rhythm   2026-12-24T14:00  west

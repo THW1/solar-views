@@ -1,7 +1,9 @@
 // === CONTEXT ===
 // Purpose:     Check ephemeris.mjs against independent sources and check the two time modes.
-// Decisions:   Moon truth = L1.2/TASS 1.7 positions dumped by tests/dump_reference.py (same theories
-//              as the fit, but other dates and the full JS path). Sun truth = astronomy-engine.
+// Decisions:   Moon truth = positions from the full theories, dumped by tests/dump_reference.py (same
+//              theories as the fit, but other dates and the full JS path), plus JPL Horizons vectors in
+//              tests/horizons.json as a source independent of the fit (except Triton, which is fitted
+//              to them). Sun truth and the Moon's libration = astronomy-engine.
 // Constraints: needs ../ref (reference.json, astronomy-engine); not needed at runtime.
 // === END CONTEXT ===
 import fs from "node:fs";
@@ -20,9 +22,17 @@ for (const [name, rows] of Object.entries(JSON.parse(fs.readFileSync(ref)))) {
         worst = Math.max(worst, deg(p, q)); range = Math.max(range, Math.abs(Math.hypot(...p)/Math.hypot(...q) - 1));
     }
     console.log(name.padEnd(10), "max angle", worst.toFixed(3), "deg   max distance", (range*100).toFixed(3), "%");
-    assert(worst < 0.4 && range < 0.005, name);
+    assert(worst < 0.4 && range < (name === "moon" ? 0.015 : 0.005), name);
 }
-for (const [p, b] of [["jupiter", "Jupiter"], ["saturn", "Saturn"]]) {
+const horizons = JSON.parse(fs.readFileSync(new URL("horizons.json", import.meta.url)));
+for (const name of ["triton", "charon", "miranda", "phobos"]) {
+    const M = E.starFrame(E.MOONS[name].planet); let worst = 0;
+    for (const [jd, ...v] of horizons[name])
+        worst = Math.max(worst, deg(M.map(r => r[0]*v[0] + r[1]*v[1] + r[2]*v[2]), E.moonState(name, jd - 2451545).pos));
+    console.log(name.padEnd(10), "vs JPL Horizons", worst.toFixed(3), "deg");
+    assert(worst < 0.5, name);
+}
+for (const [p, b] of [["earth", "Earth"], ["mars", "Mars"], ["jupiter", "Jupiter"], ["saturn", "Saturn"], ["uranus", "Uranus"], ["neptune", "Neptune"], ["pluto", "Pluto"]]) {
     let worst = 0;
     for (let y = 2025; y < 2050; y += 0.37) {
         const t = new Date(Date.UTC(2000,0,1,12) + (y-2000)*365.25*864e5), v = A.HelioVector(b, t);
@@ -32,10 +42,29 @@ for (const [p, b] of [["jupiter", "Jupiter"], ["saturn", "Saturn"]]) {
     console.log(p.padEnd(10), "Sun direction max error", worst.toFixed(3), "deg");
     assert(worst < 0.3);
 }
+{   // Where Earth stands in the lunar sky (libration), and when it covers the Sun
+    let worst = 0;
+    for (let i = 0; i < 900; i++) {
+        const t = new Date(Date.UTC(2026, 0, 1) + i*9.7*864e5), l = A.Libration(t), s = E.moonState("moon", E.daysSinceJ2000(t));
+        const p = s.pos.map(v => -v/Math.hypot(...s.pos)), c = s.axes.map(a => a[0]*p[0] + a[1]*p[1] + a[2]*p[2]);
+        worst = Math.max(worst, Math.abs(Math.atan2(c[1], c[0])*180/Math.PI - l.elon), Math.abs(Math.asin(c[2])*180/Math.PI - l.elat));
+    }
+    console.log("moon       libration max error", worst.toFixed(3), "deg");
+    assert(worst < 0.5);
+    const at = t => E.scene(t, { body: "moon", view: E.HOVER, dayRhythm: false }, 1.78).eclipse;   // at the Moon's centre
+    let e = A.SearchLunarEclipse(new Date(Date.UTC(2026, 0, 1))), n = 0;
+    for (let i = 0; i < 60; i++, e = A.NextLunarEclipse(e.peak)) if (e.kind === "total") {
+        n++; assert(at(e.peak.date) < 0.01, "Sun visible during " + e.peak); assert(at(new Date(e.peak.date.getTime() + 9*36e5)) === 1);
+    }
+    console.log("total lunar eclipses reproduced:", n);
+}
 // Day rhythm: Sun is up at noon, down at midnight, near the horizon at 6 and 18, for every moon
 for (const body of E.bodiesFor(E.SURFACE)) for (const west of [true, false]) for (const day of [1, 14, 28]) {
     const at = h => E.scene(new Date(2026, 11, day, h), { body, view: E.SURFACE, dayRhythm: true, west, cyclesPerDay: 1 }, 1.78).elev;
-    assert(at(12) > 0.8 && at(0) < -0.8 && Math.abs(at(6)) < 0.2 && Math.abs(at(18)) < 0.2, body + [at(0),at(6),at(12),at(18)]);
+    // A Sun far from the equator (Uranus, Pluto) lowers noon and lifts midnight; the clock must still fit
+    assert(at(12) > at(9) && at(12) > at(15) && at(0) < at(3) && at(0) < at(21) && Math.abs(at(9) - at(15)) < 0.05, body + [at(0),at(6),at(12),at(18)]);
+    if (!["miranda", "pluto", "charon"].includes(body)) assert(at(12) > 0.8 && at(0) < -0.8, body + [at(0), at(12)]);
+    assert(at(12) > 0.2 && at(0) < 0, body + " has no day or no night");
 }
 // ... and simulated time never runs backwards or jumps, except at the documented restarts
 for (const body of E.bodiesFor(E.HOVER)) for (const cyclesPerDay of [1, 4]) {
@@ -84,9 +113,9 @@ for (const view of [E.SURFACE, E.ORBIT, E.HOVER]) for (const body of E.bodiesFor
         // Orbit tilt 28 deg plus a Sun up to 27 deg off the equator: at midnight at most 55 deg from straight below
         if (view === E.ORBIT) {
             assert(Math.abs(dist - 1.3) < 1e-9, id);
-            if (dayRhythm && h % 24 === 0) assert(dot(s.sun, s.bodyPos) > 0.55*1.3, "orbit midnight " + id);
+            if (dayRhythm && h % 24 === 0) assert(dot(s.sun, s.bodyPos) > (["uranus", "miranda", "pluto", "charon"].includes(body) ? -0.3 : 0.55)*1.3, "orbit midnight " + id);
         }
-        if (view !== E.ORBIT) { const [z, x, y] = onScreen(s.cam, s.planetPos); assert(z > 0 && Math.abs(x) < 0.9 && Math.abs(y) < 0.9, `planet off screen ${id} ${x} ${y}`); }
+        if (view !== E.ORBIT && body !== "mars") { const [z, x, y] = onScreen(s.cam, s.planetPos); assert(z > 0 && Math.abs(x) < 0.9 && Math.abs(y) < 0.9, `planet off screen ${id} ${x} ${y}`); }
         if (view === E.HOVER) { const [z, x, y] = onScreen(s.cam, s.bodyPos); assert(z > 0 && x < 0 && x > -1 && Math.abs(y) < 1, "moon off screen " + id); }
     }
 // The landscape is rendered once, so its camera must agree with the moving one

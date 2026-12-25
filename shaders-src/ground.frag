@@ -37,6 +37,20 @@ vec3 terrainAlbedo(int T, vec2 p, vec3 n, float h) {
     if (T == 4) return mix(vec3(0.17,0.14,0.12), vec3(0.70,0.68,0.64), sat(smoothstep(0.60, 0.72, b)*0.35 + (1.0 - flatness)*smoothstep(-40.0, 160.0, h)));
     if (T == 5) return mix(vec3(0.20,0.12,0.06), vec3(0.42,0.27,0.14), smoothstep(0.35, 0.65, a));
     if (T == 6) return mix(mix(vec3(0.60,0.68,0.74), vec3(0.80,0.83,0.86), 0.5*a + 0.5*flatness), vec3(0.28,0.52,0.66), 0.85*iceStain(T, p));
+    if (T == 9) return mix(vec3(0.30,0.29,0.275), vec3(0.50,0.49,0.47), 0.7*a + 0.5*(1.0 - flatness));
+    if (T == 10) {
+        vec3 k = mix(vec3(0.32,0.17,0.09), vec3(0.50,0.30,0.17), smoothstep(0.30, 0.68, 0.6*a + 0.4*c));
+        k = mix(k, vec3(0.20,0.13,0.10), 0.7*smoothstep(0.54, 0.70, b));                      // dark sand and rock
+        return mix(vec3(0.30,0.16,0.09)*(0.8 + 0.4*fract(h/57.0)), k, 0.3 + 0.7*flatness);    // layers show on steep walls
+    }
+    if (T == 11) return mix(mix(vec3(0.52,0.40,0.36), vec3(0.80,0.76,0.74), smoothstep(0.32, 0.62, a)), vec3(0.26,0.22,0.22), 0.6*smoothstep(0.60, 0.72, fbm(p*vec2(0.3, 1.0)/900.0 + 4.0, 4) + 0.5));
+    if (T == 12) return mix(vec3(0.36,0.36,0.37), vec3(0.72,0.73,0.75), 0.6*a + 0.5*(1.0 - flatness));
+    if (T == 13) {
+        vec3 k = mix(vec3(0.72,0.66,0.57), vec3(0.88,0.84,0.77), a);
+        k = mix(k, vec3(0.34,0.17,0.09), 0.85*smoothstep(0.55, 0.68, c)*smoothstep(2500.0, 9000.0, length(p)));   // tholins
+        return mix(vec3(0.52,0.45,0.40), k, 0.2 + 0.8*flatness);
+    }
+    if (T == 14) return mix(vec3(0.30,0.29,0.29), vec3(0.54,0.53,0.52), 0.7*a + 0.4*(1.0 - flatness));
     if (T == 8) return mix(vec3(0.10,0.075,0.055), vec3(0.62,0.58,0.52), smoothstep(0.42, 0.56, c + 0.25*n.y));
     return mix(vec3(0.34,0.33,0.32), vec3(0.58,0.57,0.56), a);
 }

@@ -1,4 +1,5 @@
 # Maps have their own licences and are fetched by get_maps.sh
 package/contents/images/
+examples/out/
 .maps-cache/
 __pycache__/

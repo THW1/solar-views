@@ -30,25 +30,28 @@ layout(std140, binding = 0) uniform buf {
     vec4 camFwd;        // w = pixel height of the target
     vec4 sun;           // w = angular radius
     vec4 planetPos;     // w = polar flattening
-    vec4 planetInfo;    // x spin (rad), y 1 = Saturn, z Sun visibility, w eclipse (1 = none)
+    vec4 planetInfo;    // x spin (rad), y 1 = gas planet, z Sun visibility, w eclipse (1 = none)
+    vec4 ringInfo;      // x inner, y outer radius (0 = no rings), z 1 = extraTex holds night lights, w glow of the ground in an eclipse
+    vec4 haze;          // rim of a thin atmosphere: colour, w height (0 = none)
+    vec4 shine;         // colour of planetshine
     vec4 bodyPos;       // w = view (0 surface, 1 orbit, 2 hover)
     vec4 bodyInfo;      // x terrain type (0 = the planet itself), y planetshine, z Sun height, w 1 = day rhythm
     vec4 axX; vec4 axY; vec4 axZ;           // body axes; axX.w = radius of the viewed body (m),
-                                            // axY.w = part of the picture above the ground map
+                                            // axY.w = part of the picture above the ground map,
+                                            // axZ.w = radius of the viewed body in planet radii
     vec4 locE; vec4 locN; vec4 locU;        // observer's east, north, up
     vec4 starX; vec4 starY; vec4 starZ;     // world axes in ICRF
     vec4 moon0; vec4 moon1; vec4 moon2; vec4 moon3; vec4 moon4; vec4 moon5; vec4 moon6;  // w = radius, negative = shadow only
 };
 layout(binding = 1) uniform sampler2D planetTex;
 layout(binding = 2) uniform sampler2D bodyTex;
-layout(binding = 3) uniform sampler2D ringTex;
+layout(binding = 3) uniform sampler2D extraTex;     // ring profile or night lights, see PLANETS in ephemeris.mjs
 layout(binding = 4) uniform sampler2D moonTex;
 layout(binding = 5) uniform sampler2D starTex;
 layout(binding = 6) uniform sampler2D heightTex;
 layout(binding = 7) uniform sampler2D groundTex;
 
 const float PI = 3.14159265;
-const float RING_IN = 1.2363, RING_OUT = 2.3270;     // 74510 and 140245 km in Saturn radii
 float pix;                                           // angular size of a pixel
 
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -69,20 +72,22 @@ vec3 stars(vec3 rd) {
         float m = s.z*s.z, r = max(pix, camRight.w/600.0)*(0.75 + 0.9*m);   // same apparent size at any resolution
         col = lin(texelFetch(starTex, id + ivec2(256, 0), 0).rgb) * m * 2.2*exp(-d*d/(r*r));
     }
-    // Milky Way: glow along the galactic equator, brighter towards the centre
+    // Milky Way: glow along the galactic equator, brighter towards the centre; weaker in a telephoto
+    // view, where it would look like fog
     vec3 g = vec3(dot(e, vec3(-0.0549,-0.8734,-0.4838)), dot(e, vec3(0.4941,-0.4448,0.7470)), dot(e, vec3(-0.8677,-0.1981,0.4560)));
     float n = noise3(g*7.0)*0.6 + noise3(g*19.0)*0.3 + noise3(g*43.0)*0.15;
     float band = exp(-pow(g.z/(0.13 + 0.09*sat(g.x)), 2.0))*(0.35 + 0.65*sat(0.5 + 0.5*g.x));
     float dust = smoothstep(0.45, 0.75, n + 0.25*exp(-pow(g.z/0.035, 2.0)));
-    return col + vec3(0.030,0.029,0.034)*band*(0.3 + n)*(1.0 - 0.75*dust);
+    return col + vec3(0.030,0.029,0.034)*clamp(3.0*camRight.w, 0.25, 1.0)*band*(0.3 + n)*(1.0 - 0.75*dust);
 }
 
 vec4 ringAt(float r, float width) {                  // width: radial extent covered by a pixel or penumbra
-    float x = (r - RING_IN)/(RING_OUT - RING_IN);
-    if (planetInfo.y < 0.5 || x <= 0.0 || x >= 1.0) return vec4(0.0);
-    // ringTex rows hold the profile averaged over 2^row texels; mipmaps of a one-pixel-high image are unreliable
-    float lod = clamp(log2(max(width*2048.0/(RING_OUT - RING_IN), 1.0)), 0.0, 7.0), l0 = floor(lod);
-    vec4 t = mix(textureLod(ringTex, vec2(x, (l0 + 0.5)/8.0), 0.0), textureLod(ringTex, vec2(x, (min(l0 + 1.0, 7.0) + 0.5)/8.0), 0.0), lod - l0);
+    if (ringInfo.y == 0.0) return vec4(0.0);
+    float span = ringInfo.y - ringInfo.x, x = (r - ringInfo.x)/span;
+    if (x <= 0.0 || x >= 1.0) return vec4(0.0);
+    // Rows of the profile hold the profile averaged over 2^row texels; mipmaps of a one-pixel-high image are unreliable
+    float lod = clamp(log2(max(width*2048.0/span, 1.0)), 0.0, 7.0), l0 = floor(lod);
+    vec4 t = mix(textureLod(extraTex, vec2(x, (l0 + 0.5)/8.0), 0.0), textureLod(extraTex, vec2(x, (min(l0 + 1.0, 7.0) + 0.5)/8.0), 0.0), lod - l0);
     return vec4(lin(t.rgb/max(t.a, 0.004)), t.a);    // Qt delivers premultiplied alpha
 }
 // Sunlight reaching a planet-centred point: planet shadow, optional ring shadow
@@ -92,7 +97,7 @@ float lightAt(vec3 p, bool self) {
         float b = dot(p, sun.xyz);
         if (b < 0.0) { vec3 q = p - b*sun.xyz; q.z /= 1.0 - 0.7*planetPos.w; s = smoothstep(-1.0, 1.0, (length(q) - 1.0)/max(-b*sun.w, 0.002)); }
     }
-    if (planetInfo.y > 0.5 && abs(sun.z) > 1e-4) {
+    if (ringInfo.y > 0.0 && abs(sun.z) > 1e-4) {
         float t = -p.z/sun.z;
         if (t > 0.01) s *= 1.0 - 0.92*ringAt(length((p + t*sun.xyz).xy), 0.002).a;
     }
@@ -112,33 +117,43 @@ vec4 planet(vec3 rd, out float t) {
     float dl = length(d); d /= dl;
     float b = dot(o, d); vec3 q = o - b*d; float r = length(q); t = -b/dl;
     float edge = pix*max(-b, 0.05);
-    if (b > 0.0 || r > 1.0 + edge) return vec4(0.0);
+    if (b > 0.0) return vec4(0.0);
+    // With the Sun behind the planet its air shows the colours of a sunset all around
+    vec3 air = mix(haze.rgb, vec3(1.0,0.40,0.14), 0.85*sat(1.0 - planetInfo.w)*step(0.001, haze.w));
+    vec4 rim = vec4(0.0);
+    if (haze.w > 0.0 && r > 1.0 - 2.0*edge && r < 1.0 + 8.0*haze.w) {
+        vec3 m = normalize(q); float lit = smoothstep(-0.20, 0.35, dot(m, sun.xyz)) + 1.5*pow(sat(dot(rd, sun.xyz)), 40.0);
+        float a = 0.75*exp(-max(r - 1.0, 0.0)/haze.w); rim = vec4(air*lit*a, 0.6*a*sat(lit));
+    }
+    if (r > 1.0 + edge) return rim;
     float hh = sqrt(max(1.0 - r*r, 0.0)); t = (-b - hh)/dl;
     vec3 u = o + (-b - hh)*d, p = u/vec3(1.0, 1.0, k), n = normalize(u*vec3(1.0, 1.0, k));
     float lon = atan(u.y, u.x) - planetInfo.x, lat = asin(clamp(u.z/length(u), -1.0, 1.0));
     float mu = max(dot(n, -rd), 0.0);
     vec2 uv = vec2(fract(lon/(2.0*PI) + 0.5), 0.5 - lat/PI);
     float footprint = pix*t/max(mu, 0.25);
-    float dt = 1.0 - smoothstep(0.0002, 0.004, footprint);
-    if (dt > 0.0) {                                  // close-up: stir the map so clouds do not look like a blurred photo
+    float dt = 1.0 - smoothstep(0.0002, 0.004, footprint); bool gas = planetInfo.y > 0.5;
+    if (dt > 0.0 && gas) {                                  // close-up: stir the map so clouds do not look like a blurred photo
         vec3 w = vec3(cos(lon)*cos(lat), sin(lon)*cos(lat), sin(lat)*3.0)*40.0;
         uv += dt*vec2(noise3(w) - 0.5, 0.35*(noise3(w + 9.0) - 0.5))*0.004 + dt*vec2(noise3(w*3.7) - 0.5, 0.3*(noise3(w*3.7 + 5.0) - 0.5))*0.0016;
     }
     vec3 c = lin(textureLod(planetTex, uv, log2(max(footprint*float(textureSize(planetTex, 0).x)/(2.0*PI), 1.0))).rgb);
-    if (dt > 0.0) { vec3 w = vec3(cos(lon)*cos(lat), sin(lon)*cos(lat), sin(lat)*4.0); c *= 1.0 + dt*0.35*(0.55*noise3(w*170.0) + 0.3*noise3(w*430.0) + 0.15*noise3(w*1100.0) - 0.5); }
+    if (dt > 0.0 && ringInfo.z < 0.5) { vec3 w = vec3(cos(lon)*cos(lat), sin(lon)*cos(lat), sin(lat)*(gas ? 4.0 : 1.0)); c *= 1.0 + dt*0.35*(0.55*noise3(w*170.0) + 0.3*noise3(w*430.0) + 0.15*noise3(w*1100.0) - 0.5); }
     float ndl = dot(n, sun.xyz);
-    float l = pow(sat((ndl + 0.02)/1.02), 0.85) * lightAt(p, true) * mix(0.62, 1.0, pow(mu, 0.45));
+    float l = pow(sat((ndl + 0.02)/1.02), 0.85) * lightAt(p, true) * mix(gas ? 0.62 : 0.92, 1.0, pow(mu, 0.45));
     vec3 pc = p + planetPos.xyz;
     l *= moonShadow(pc, moon0)*moonShadow(pc, moon1)*moonShadow(pc, moon2)*moonShadow(pc, moon3)*moonShadow(pc, moon4)*moonShadow(pc, moon5)*moonShadow(pc, moon6);
     c = c*l*1.25 + c*0.0013;
+    if (ringInfo.z > 0.5) c += 0.55*lin(textureLod(extraTex, uv, log2(max(footprint*float(textureSize(extraTex, 0).x)/(2.0*PI), 1.0))).rgb)*smoothstep(0.02, -0.12, ndl);
+    if (haze.w > 0.0) c = mix(c, haze.rgb*smoothstep(-0.12, 0.5, ndl)*lightAt(p, true), 0.65*pow(1.0 - mu, 3.0));
     // Sun behind the planet: refracted light glows along the limb
     float back = pow(sat(dot(rd, sun.xyz)), 24.0);
     c += vec3(1.0,0.45,0.18)*back*0.8*exp(-(1.0 - r)*140.0) * sat(1.0 - planetInfo.w);
-    return vec4(c, 1.0)*smoothstep(-edge, edge, 1.0 - r);
+    return mix(rim, vec4(c, 1.0), smoothstep(-edge, edge, 1.0 - r));
 }
 vec4 ringRay(vec3 rd, out float t) {
     t = -1.0;
-    if (planetInfo.y < 0.5 || abs(rd.z) < 1e-7) return vec4(0.0);
+    if (ringInfo.y == 0.0 || abs(rd.z) < 1e-7) return vec4(0.0);
     t = planetPos.z/rd.z;
     if (t <= 0.0) return vec4(0.0);
     vec3 p = rd*t - planetPos.xyz; float r = length(p.xy);
@@ -152,7 +167,7 @@ vec4 ringRay(vec3 rd, out float t) {
 // Seen from their own plane (all regular moons except Iapetus) the rings are thinner than a pixel:
 // average several rays across it, otherwise the line breaks up into dots.
 vec4 rings(vec3 rd, out float t) {
-    if (planetInfo.y > 0.5 && abs(rd.z) < 40.0*pix) {
+    if (ringInfo.y > 0.0 && abs(rd.z) < 40.0*pix) {
         vec4 a = vec4(0.0); float ti; t = -1.0;
         for (int i = 0; i < 12; i++) {
             vec4 c = ringRay(rd + vec3(0, 0, pix*((float(i) + 0.5)/12.0 - 0.5)*1.6), ti);
@@ -184,12 +199,17 @@ void moonLayer(inout vec4 acc, vec3 rd, float tp, bool nearer) {
     #define M(i) c = moonDisc(rd, moon##i, i, t); if (c.a > 0.0 && (t < tp) == nearer) under(acc, c);
     M(0) M(1) M(2) M(3) M(4) M(5) M(6)
 }
-vec3 sunGlow(vec3 rd) {
+// The disc belongs to the sky, behind planet and moons; the glare arises in the eye, in front of everything
+vec4 sunDisc(vec3 rd) {
     float d = acos(clamp(dot(rd, sun.xyz), -1.0, 1.0)), r = max(sun.w, 1.2*pix);
+    return vec4(6.0,5.76,5.4,1.0)*smoothstep(r + pix, r - pix, d);
+}
+vec3 sunGlow(vec3 rd) {
+    float d = acos(clamp(dot(rd, sun.xyz), -1.0, 1.0));
     vec2 s = vec2(dot(rd, camRight.xyz) - dot(sun.xyz, camRight.xyz), dot(rd, camUp.xyz) - dot(sun.xyz, camUp.xyz));
     float a = atan(s.y, s.x), rays = 0.6 + 0.4*pow(abs(cos(3.0*a + 0.4)), 18.0);
     float k = camRight.w;                            // glare scales with the field of view, as in a lens
-    return vec3(1.0,0.96,0.90)*(6.0*smoothstep(r + pix, r - pix, d) + 0.9*exp(-d/(0.022*k)) + rays*0.055*exp(-d/(0.16*k)) + 0.003*exp(-d/(0.7*k)));
+    return vec3(1.0,0.96,0.90)*(0.9*exp(-d/(0.022*k)) + rays*0.055*exp(-d/(0.16*k)) + 0.003*exp(-d/(0.7*k)));
 }
 vec3 sky(vec3 rd, float starLevel) {
     vec4 acc = vec4(0.0); float tp, tr;
@@ -200,6 +220,7 @@ vec3 sky(vec3 rd, float starLevel) {
     under(acc, pl);
     if (tr >= split) under(acc, rg);
     moonLayer(acc, rd, split, false);
+    under(acc, sunDisc(rd));
     if (acc.a < 0.999) under(acc, vec4(stars(rd)*starLevel, 1.0));
     return acc.rgb;
 }
@@ -221,7 +242,7 @@ vec4 bodyGlobe(vec3 rd, float shineLevel) {
     vec2 uv = vec2(atan(b.y, b.x)/(2.0*PI) + 0.5, 0.5 - asin(clamp(b.z, -1.0, 1.0))/PI);
     vec3 c = lin(textureLod(bodyTex, uv, log2(max(foot*float(textureSize(bodyTex, 0).x)/(2.0*PI), 1.0))).rgb);
     // Relief below the map's resolution, faded in only where pixels are fine enough to show it
-    float rough = T == 2 || T == 6 ? 0.28 : T == 5 ? 0.0 : 0.8;
+    float rough = T == 2 || T == 6 || T == 11 || T == 13 ? 0.28 : T == 5 ? 0.0 : T >= 9 ? 0.5 : 0.8;
     vec3 g = vec3(0.0); float f = 90.0, amp = 0.16*rough, tone = 0.0;
     for (int i = 0; i < 6 && rough > 0.0; i++) {
         float k = 1.0 - smoothstep(0.15, 0.5, foot*f); if (k <= 0.0) break;
@@ -233,10 +254,12 @@ vec4 bodyGlobe(vec3 rd, float shineLevel) {
     vec3 nn = normalize(n - (axX.xyz*g.x + axY.xyz*g.y + axZ.xyz*g.z)*1.5);
     c *= 1.0 + tone;
     float ndl = dot(n, sun.xyz);
-    float l = pow(sat(dot(nn, sun.xyz)), 0.75)*smoothstep(-0.02, 0.08, ndl)*planetInfo.w;
+    float l = pow(sat(dot(nn, sun.xyz)), 0.75)*smoothstep(-0.02, 0.08, ndl);
+    // Shadow of the planet, point by point: its curved edge crosses the moon during an eclipse
+    float free = lightAt((bodyPos.xyz + n)*axZ.w - planetPos.xyz, false); l *= free;
     vec3 pd = normalize(planetPos.xyz);
-    vec3 shineCol = planetInfo.y > 0.5 ? vec3(1.0,0.86,0.62) : vec3(1.0,0.88,0.76);
-    vec3 col = c*(1.35*l + shineCol*shineLevel*sat(dot(nn, pd)) + 0.0014);
+    vec3 red = vec3(0.95,0.26,0.07)*0.14*ringInfo.w*(1.0 - free)*sat(dot(nn, sun.xyz));
+    vec3 col = c*(1.35*l + red + shine.rgb*shineLevel*sat(dot(nn, pd)) + 0.0014);
     if (T == 5) {
         float haze = 1.0 - exp(-(bodyInfo.w > 0.5 ? 0.45 : 1.5)/max(mu, 0.12));
         float hl = smoothstep(-0.22, 0.9, ndl)*1.05 + 0.25*pow(sat(dot(rd, sun.xyz)), 8.0)*(1.0 - mu);
@@ -259,20 +282,31 @@ float sunAboveHills() {
     for (int i = -2; i <= 2; i++) v += groundAt(q + vec2(0.0, float(i)*0.0012)).z < 0.0 ? 0.2 : 0.0;
     return v;
 }
+// Dusty Martian sky for a view direction d and Sun direction s (both local). The dust scatters blue
+// light forward, hence the blue glow around a low Sun; the rest of the sky is butterscotch.
+vec3 marsSky(vec3 d, vec3 s) {
+    float up = sqrt(sat(d.z)), day = smoothstep(-0.20, 0.30, s.z), low = 1.0 - smoothstep(0.0, 0.45, s.z);
+    float g = acos(clamp(dot(d, s), -1.0, 1.0));
+    vec3 c = mix(vec3(0.62,0.42,0.26), vec3(0.34,0.22,0.15), up)*day*(0.55 + 0.45*exp(-g/0.9));
+    c += mix(vec3(0.50,0.40,0.30), vec3(0.16,0.42,0.80), low)*exp(-g/mix(0.30, 0.24, low))*smoothstep(-0.16, 0.06, s.z)*0.85;
+    c.r *= 1.0 - 0.45*low*exp(-g/0.35);
+    return c;
+}
 vec3 surface(vec3 rd, float starLevel, float shineLevel) {
     vec3 d = vec3(dot(rd, locE.xyz), dot(rd, locN.xyz), dot(rd, locU.xyz));
     vec3 s = vec3(dot(sun.xyz, locE.xyz), dot(sun.xyz, locN.xyz), dot(sun.xyz, locU.xyz));
     vec3 pd = normalize(planetPos.xyz), pl = vec3(dot(pd, locE.xyz), dot(pd, locN.xyz), dot(pd, locU.xyz));
     bool titan = terrain() == 5; float vis = planetInfo.z, ecl = planetInfo.w;
-    vec3 shineCol = planetInfo.y > 0.5 ? vec3(1.0,0.86,0.62) : vec3(1.0,0.88,0.76);
 
     vec4 G = groundAt(qt_TexCoord0); float t = G.z;
 
     float hazeDay = smoothstep(-0.30, 0.5, s.z)*ecl;
     vec3 haze = vec3(0.86,0.47,0.15)*(0.85*hazeDay + 0.012) * (1.0 + 0.7*pow(sat(dot(d, s)), 5.0)) * mix(1.12, 0.75, sat(d.z*2.0));
     float glare = titan || vis <= 0.0 ? 0.0 : vis*sunAboveHills();
+    bool mars = terrain() == 10;
     if (t < 0.0) {
         vec3 c = sky(rd, starLevel);
+        if (mars) return c*exp(-0.35/max(d.z + 0.05, 0.05)) + marsSky(d, s) + sunGlow(rd)*glare*mix(vec3(0.55,0.75,1.0), vec3(1.0), sat(s.z*3.0))*0.7;
         c += sunGlow(rd)*glare;
         if (titan) c = c*(bodyInfo.w > 0.5 ? 0.30 : 0.0) + haze;    // real haze is opaque; thinned only in day rhythm
         return c;
@@ -293,7 +327,13 @@ vec3 surface(vec3 rd, float starLevel, float shineLevel) {
     }
     // Rough, dusty ground: flatter than Lambert, so a high Sun does not wash out into a disc
     float l = pow(sat(dot(n, s)), 0.8)*sh*vis;
-    vec3 c = alb*(1.30*l*vec3(1.0,0.97,0.93) + shineCol*shineLevel*sat(dot(n, pl)) + (0.004 + 0.016*sat(s.z + 0.05)*ecl)*(0.5 + 0.5*n.z));
+    vec3 c = alb*(1.30*l*vec3(1.0,0.97,0.93) + shine.rgb*shineLevel*sat(dot(n, pl)) + (0.004 + 0.016*sat(s.z + 0.05)*ecl)*(0.5 + 0.5*n.z));
+    // Moon inside Earth's shadow: all sunrises and sunsets of Earth shine on it at once
+    c += alb*vec3(0.95,0.26,0.07)*0.45*ringInfo.w*(1.0 - ecl)*sat(dot(n, pl));
+    if (mars) {
+        c += alb*vec3(1.0,0.72,0.50)*0.26*smoothstep(-0.20, 0.35, s.z)*(0.5 + 0.5*n.z);       // light from the sky
+        c = mix(marsSky(normalize(vec3(d.xy, 0.02)), s)*0.9, c, exp(-t/24000.0));
+    }
     if (titan) {
         c = alb*vec3(1.0,0.66,0.34)*1.5*(hazeDay*(0.45 + 0.55*n.z) + 0.02);
         c = mix(haze, c, exp(-t/9000.0));
@@ -307,9 +347,10 @@ void main() {
     vec3 rd = normalize(camFwd.xyz + s.x*camRight.xyz + s.y*camUp.xyz);
     bool rhythm = bodyInfo.w > 0.5;
     // Sunlit ground in view washes out the stars; day rhythm keeps some for looks
+    bool mars = terrain() == 10;
     float day = planetInfo.z*smoothstep(-0.02, 0.25, bodyInfo.z);
-    float starLevel = mix(1.0, rhythm ? 0.45 : 0.06, day);
-    float shineLevel = bodyInfo.y*(rhythm ? 16.0 : 6.0);
+    float starLevel = mix(1.0, rhythm && !mars ? 0.45 : 0.06, day);
+    float shineLevel = sqrt(bodyInfo.y)*(rhythm ? 1.9 : 0.75);  // root: also distant planets give some light
     vec3 c;
     if (bodyPos.w < 0.5) c = surface(rd, starLevel, shineLevel);
     else {

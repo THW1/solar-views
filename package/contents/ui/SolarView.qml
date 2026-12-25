@@ -36,7 +36,7 @@ Item {
     property bool changing: false
     property int planetMapWidth: 1024
     property var s: null
-    readonly property bool ready: s !== null && !changing && [planetImg, bodyImg, ringImg, moonImg, starImg]
+    readonly property bool ready: s !== null && !changing && [planetImg, bodyImg, extraImg, moonImg, starImg]
                                       .every(i => i.status === Image.Ready || String(i.source) === "")
     readonly property size px: Qt.size(Math.max(1, Math.round(width * Screen.devicePixelRatio * renderScale)),
                                        Math.max(1, Math.round(height * Screen.devicePixelRatio * renderScale)))
@@ -75,12 +75,12 @@ Item {
     Map { id: planetImg; source: root.s ? "../images/" + root.s.planet + ".jpg" : ""; sourceSize.width: root.planetMapWidth }
     Map { id: bodyImg; source: root.shownView !== 0 && root.terrain > 0 ? "../images/" + root.shownBody + ".jpg" : "" }
     Map { id: moonImg; source: root.s ? "../images/" + root.s.planet + "-moons.jpg" : "" }
-    Map { id: ringImg; source: root.s && root.s.planet === "saturn" ? "../images/rings.png" : ""; mipmap: false }
+    Map { id: extraImg; source: root.s && root.s.look.extra ? "../images/" + root.s.look.extra : ""; mipmap: !(root.s && root.s.look.rings) }
     Map { id: starImg; source: "../images/stars.png"; mipmap: false; smooth: false }
 
-    readonly property int terrain: shownBody in Eph.MOONS ? Eph.MOONS[shownBody].terrain : 0
+    readonly property int terrain: Eph.terrainOf(shownBody, shownView)
     readonly property bool onGround: shownView === 0 && terrain > 0
-    readonly property real bodyRadius: terrain > 0 ? Eph.MOONS[shownBody].r * 1000 : 0
+    readonly property real bodyRadius: terrain > 0 ? Eph.radiusOf(shownBody) * 1000 : 0
 
     // Pass 1: terrain heights, once per body
     ShaderEffect {
@@ -130,7 +130,7 @@ Item {
         readonly property var zero: [0, 0, 0]
         property var planetTex: planetImg
         property var bodyTex: bodyImg
-        property var ringTex: ringImg
+        property var extraTex: extraImg
         property var moonTex: moonImg
         property var starTex: starImg
         property var heightTex: heightMap
@@ -142,12 +142,16 @@ Item {
         property vector4d camFwd: c ? root.v4(c.cam.fwd, root.px.height) : Qt.vector4d(0, 0, 1, 1)
         property vector4d sun: c ? root.v4(c.sun, c.sunRad) : Qt.vector4d(1, 0, 0, 0)
         property vector4d planetPos: c ? root.v4(c.planetPos, c.flat) : Qt.vector4d(9, 0, 0, 0)
-        property vector4d planetInfo: c ? Qt.vector4d(c.spin, c.planet === "saturn" ? 1 : 0, c.sunVis, c.eclipse) : Qt.vector4d(0, 0, 0, 0)
+        property vector4d planetInfo: c ? Qt.vector4d(c.spin, c.look.gas ? 1 : 0, c.sunVis, c.eclipse) : Qt.vector4d(0, 0, 0, 0)
+        readonly property var rings: c && c.look.rings ? c.look.rings : zero
+        property vector4d ringInfo: Qt.vector4d(rings[0], rings[1], c && c.look.extra && !c.look.rings ? 1 : 0, c && c.look.eclipseGlow ? 1 : 0)
+        property vector4d haze: c && c.look.haze ? root.v4(c.look.haze, c.look.haze[3]) : Qt.vector4d(0, 0, 0, 0)
+        property vector4d shine: root.v4(c ? c.look.shine : zero, 0)
         property vector4d bodyPos: c ? root.v4(c.bodyPos, root.shownView) : Qt.vector4d(9, 0, 0, 0)
         property vector4d bodyInfo: c ? Qt.vector4d(root.terrain, c.shine, c.elev, root.dayRhythm ? 1 : 0) : Qt.vector4d(0, 0, 0, 0)
         property vector4d axX: root.v4(c ? c.bodyAxes[0] : zero, root.bodyRadius)
         property vector4d axY: root.v4(c ? c.bodyAxes[1] : zero, root.groundTop)
-        property vector4d axZ: root.v4(c ? c.bodyAxes[2] : zero, 0)
+        property vector4d axZ: root.v4(c ? c.bodyAxes[2] : zero, c ? c.bodyScale : 0)
         property vector4d locE: root.v4(c ? c.local[0] : zero, 0)
         property vector4d locN: root.v4(c ? c.local[1] : zero, 0)
         property vector4d locU: root.v4(c ? c.local[2] : zero, 0)

@@ -1,6 +1,11 @@
-# Solar Views 0.2
+# Solar Views 0.3
 
-Plasma 6 wallpaper that also serves as lock screen ("screensaver"): views from the moons of Jupiter and Saturn.
+Plasma 6 wallpaper that also serves as lock screen ("screensaver"): views from the Moon, Mars and the moons of the
+outer planets, in real time or following your day.
+
+![Blue sunset on Mars](examples/mars-sunset.jpg)
+
+More pictures and the settings behind them: [examples](examples/README.md).
 
 ## Install
 
@@ -23,7 +28,7 @@ If the picture does not change after an update: `systemctl --user restart plasma
 | Time | *Realistic*: real positions, now. *Day rhythm*: one local solar day = 24 h, noon at your noon |
 | Local days per Earth day | Day rhythm only: 1-24 cycles per day |
 | Viewpoint | Surface, low orbit (0.3 radii up), hovering at a moon |
-| Body | Io, Europa, Ganymede, Callisto, Mimas, Enceladus, Titan, Iapetus; Jupiter and Saturn in orbit view; or a tour |
+| Body | Moon, Mars (not hovering), Io, Europa, Ganymede, Callisto, Mimas, Enceladus, Titan, Iapetus, Miranda, Triton, Pluto, Charon; in orbit also Earth, Jupiter, Saturn, Uranus, Neptune; or a tour |
 | Look west / east | Surface view: planet and Sun at sunset or at sunrise |
 | Max. frames per second | Upper limit; reached in real-time orbit or at many cycles per day; otherwise a redraw every 0.3-3 s |
 | Render resolution | Lower this first if the desktop stutters; 200 % = antialiasing |
@@ -36,17 +41,27 @@ If the picture does not change after an update: `systemctl --user restart plasma
 - Landscapes near the ground are invented, in the style of each moon.
 - Night ground, stars and planetshine are brighter than a camera would show.
 - Titan: in realistic mode the haze hides everything from the ground. Day rhythm thins it so Saturn shows.
-- From all these moons except Iapetus the rings are seen edge-on, as a thin line.
-- The Red Spot moves at roughly the right speed, but its longitude is arbitrary.
+- From Saturn's moons, except Iapetus, the rings are seen edge-on, as a thin line.
+- The clouds of the giant planets turn at roughly the right speed, but their position is arbitrary. Earth's
+  clouds are one fixed picture.
+- Mars: its day is only 40 minutes longer than ours, so the realistic mode also gives a full day and night. The sky
+  is computed: dusty by day, blue around the setting Sun.
+- Moon: during a total lunar eclipse Earth covers the Sun, and the ground turns red. Earth sways by several degrees
+  over a month, as it really does.
+- Uranus lies on its side: until its equinox around 2050 the Sun stays on one side of Miranda's sky and never gets
+  high at the landing site. Voyager 2 saw only one half of Miranda and Triton; the other half is invented.
+- Pluto and Charon always show each other the same face, so each hangs still in the other's sky.
+- Mars' moons are drawn as spheres, and are therefore no viewpoints.
 
-Accuracy against the L1.2 / TASS 1.7 theories, 2025-2060: 0.06 deg or better, Enceladus 0.14, Mimas 0.32
-(as seen from the planet). Sun direction: 0.15 deg.
+Largest errors 2025-2060, seen from the planet: 0.15 deg or better, except Miranda 0.26, our Moon 0.30, Mimas 0.32
+(against JPL Horizons and the full theories). Sun direction: 0.15 deg. Earth's place in the lunar sky: 0.5 deg.
+All 24 total lunar eclipses from 2026 on that were tested are reproduced.
 
 ## Performance
 
 A surface view is drawn in three passes: terrain heights (once per moon), visible ground (once per moon,
-direction and size), then light, shadows and sky on each redraw. Changes to 0.1, 1280x720, CPU time of software OpenGL
-(only the ratios carry over to a GPU, and only roughly):
+direction and size), then light, shadows and sky on each redraw. Version 0.2 against 0.1, 1280x720, CPU time of
+software OpenGL (only the ratios carry over to a GPU, and only roughly). The bodies new in 0.3 need 200-320 ms.
 
 | | 0.1 | 0.2 |
 |---|---|---|
@@ -60,24 +75,34 @@ Lowering the render resolution reduces both.
 
 ## Development
 
+    examples/render.sh                            # renders the scenes of examples/scenes.txt
     ./build.sh                                    # after editing shaders-src/
     python3 tests/render.py out.png 1920x1080 surface io rhythm 2026-12-24T16:00
     python3 tests/test_view.py                    # body changes, landscapes; needs PySide6
     python3 tests/bench.py package/contents/ui/SolarView.qml
     TZ=Europe/Berlin node tests/test_ephemeris.mjs <reference.json> <path to astronomy-engine>
 
-Rebuilding the orbit table: compile `l12.c tass17.c elliptic_to_rectangular.c calc_interpolated_elements.c`
-from Stellarium (`src/core/planetsephems`) to `ref.so`, then `tools/fit_moons.py ref.so` (JSON for `moons.mjs`)
-and `tests/dump_reference.py ref.so` (test reference).
+Rebuilding the orbit table: compile `l12.c tass17.c elp82b.c marssat.c gust86.c elliptic_to_rectangular.c
+calc_interpolated_elements.c` from Stellarium (`src/core/planetsephems`) to a shared library `ref.so`, then run
+`tools/fit_moons.py ref.so [names]` (prints lines for `moons.mjs`) and `tests/dump_reference.py ref.so` (test reference).
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The maps and star data are **not** part of this repository and not
+The code is under the [MIT licence](LICENSE). The pictures in `examples` have their own credits and licences, see
+[there](examples/README.md). The maps and star data are **not** part of this repository and not
 covered by it; `get_maps.sh` downloads them from their sources. Building them for yourself is one thing, passing on
 the finished package or its images is another: check these terms first.
 
 | Data | Source | Terms |
 |---|---|---|
+| Moon; Earth with clouds and night lights | FarGetaNik and others, from NASA data | none stated |
+| Mars | FarGetaNik, from USGS and MSSS data | none stated |
+| Phobos; Deimos | A. Anpilogov after P. Stooke; P. Stooke | CC BY 3.0; CC0 |
+| Uranus; Pluto and Charon | A. Anpilogov, B. Jónsson (Uranus) | CC BY-NC-SA 3.0 |
+| Rings of Uranus | E. O. Mendes, NASA/PDS | CC0 |
+| Miranda, Ariel, Umbriel, Titania, Oberon | ItzImcool, P. Schenk, T. Stryk and others | CC BY-SA 4.0 |
+| Neptune | ItzImcool, NASA/JPL | CC BY 4.0 |
+| Triton | A. Anpilogov, USGS | CC BY 3.0 |
 | Saturn, Ganymede | A. Anpilogov, B. Jónsson, B. Swift (Ganymede), NASA/JPL/USGS | CC BY 3.0 |
 | Titan (surface) | A. Anpilogov, P. Garcia, AstroChara and others | CC BY 3.0 |
 | Titan (clouds) | G. Ugarković, K. M. Gill, ShadowDragon777, AstroChara | CC BY 4.0 |
@@ -91,6 +116,7 @@ the finished package or its images is another: check these terms first.
 All maps come from [CelestiaContent](https://github.com/CelestiaProject/CelestiaContent), whose README and `.license`
 files hold the full credits.
 
-The orbit table is fitted to the satellite theories L1.2 (Lainey, Vienne, Duriez) and TASS 1.7 (Vienne, Duriez).
-Stellarium's C versions of them (L1.2: GPL-2.0-or-later, TASS 1.7: MIT) are needed only to repeat the fit and are
-not included here.
+The orbit table is fitted to the satellite theories ELP2000-82B (Chapront-Touzé, Chapront), Lainey's Mars theory,
+L1.2 (Lainey, Vienne, Duriez), TASS 1.7 (Vienne, Duriez) and GUST86 (Laskar, Jacobson), and for Triton and Charon to
+positions from JPL Horizons. Stellarium's C versions of the theories (L1.2: GPL-2.0-or-later, the others: MIT) are
+needed only to repeat the fit and are not included here.

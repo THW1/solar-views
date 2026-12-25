@@ -20,8 +20,9 @@ fetch() {   # directory, url, commit, paths...
     git -C "$dir" checkout -q FETCH_HEAD
 }
 maps=()
-for n in jupiter-2018 saturn saturn-rings io europa ganymede callisto mimas enceladus tethys dione rhea titan titan-clouds iapetus; do
-    maps+=("/textures/hires/$n.jpg" "/textures/hires/$n.png")
+for n in moon earth earth-clouds earth-night mars phobos deimos uranus uranus-rings miranda ariel umbriel titania oberon \
+         neptune triton pluto charon jupiter-2018 saturn saturn-rings io europa ganymede callisto mimas enceladus tethys dione rhea titan titan-clouds iapetus; do
+    maps+=("/textures/*/$n.jpg" "/textures/*/$n.png")
 done
 echo "Fetching maps (CelestiaContent) ..."
 fetch celestia https://github.com/CelestiaProject/CelestiaContent b361bb6d993a48a6e3cbe0284c71585d8de9e5f9 "${maps[@]}"

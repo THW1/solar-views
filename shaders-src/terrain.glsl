@@ -116,6 +116,36 @@ float terrainHeight(int T, vec2 p, int det) {
             h += 60.0*exp(-pow((x - 190.0)/120.0, 2.0)) - 120.0*exp(-pow(x/85.0, 2.0));
         }
         h += far*700.0*max(ridged(p/11000.0, 4) - 0.45, 0.0);
+    } else if (T == 9) {                             // Moon: worn plain, soft high mountains
+        h = 0.55*manyCraters(p, 4200.0, 0.55, min(det, 6)) + 120.0*fbm(p/3000.0, det);
+        h += far*5200.0*pow(max(fbm(p/17000.0 + 2.3, min(det, 4)) + 0.10, 0.0), 1.25);
+    } else if (T == 10) {                            // Mars: rocky plain, dunes, layered mesas
+        float m = fbm(p/9000.0 + 8.0, 5) + 0.06, a = smoothstep(0.02, 0.16, m)*4.0;
+        h = 150.0*fbm(p/3300.0, det) + 0.45*manyCraters(p, 5200.0, 0.35, min(det, 4));
+        h += far*230.0*(floor(a) + smoothstep(0.55, 1.0, fract(a)));
+        float w = p.x + 160.0*fbm(p/900.0, 3), s = abs(fract(w/210.0) - 0.5)*2.0;
+        h += 5.0*s*s*smoothstep(0.02, 0.2, fbm(p/1500.0 + 21.0, 3));
+    } else if (T == 11) {                            // Triton: dimpled "cantaloupe" ground, low ice ridges
+        h = 150.0*fbm(p/2600.0, det) + 1.15*craters(p + 420.0*fbm(p/2500.0, 2), 2600.0, 0.98, 5) + 0.8*craters(ROT*p + 900.0, 1500.0, 0.8, 9);
+        h += far*650.0*max(ridged(p/9000.0, 4) - 0.4, 0.0);
+    } else if (T == 12) {                            // Miranda: parallel ridges and a very high cliff
+        vec2 w = p + 900.0*vec2(fbm(p/7000.0, 3), fbm(p/7000.0 + 5.0, 3));
+        float g = w.x*0.7 + w.y*0.71;
+        h = 85.0*(1.0 - abs(2.0*fract(g/900.0) - 1.0)) + 190.0*fbm(p/2700.0, det) + 0.7*manyCraters(p, 5200.0, 0.6, min(det, 5));
+        float c = length(w + vec2(-9000.0, 5000.0)) - 21000.0;
+        h += far*2300.0*smoothstep(-900.0, 900.0, c + 700.0*fbm(p/1700.0, 4));
+    } else if (T == 13) {                            // Pluto: nitrogen plain with shallow troughs, water-ice mountains
+        vec2 q = p/4200.0 + 0.25*vec2(fbm(p/3000.0, 2), fbm(p/3000.0 + 7.0, 2)), i = floor(q); float a = 9.0, b = 9.0;
+        for (int k = 0; k < 9; k++) {                // distance to the cell borders
+            vec2 o = vec2(k % 3 - 1, k / 3 - 1); vec3 r = h3(ivec2(i + o), 71); float d = length(i + o + 0.2 + 0.6*r.xy - q);
+            if (d < a) { b = a; a = d; } else b = min(b, d);
+        }
+        h = 45.0*smoothstep(0.0, 0.16, b - a) + 26.0*fbm(p/1300.0, det);
+        h += far*(1500.0*pow(max(ridged(p/7000.0 + 4.4, min(det, 6)) - 0.46, 0.0)*2.0, 1.2) + 420.0*fbm(p/1500.0, min(det, 5)));
+    } else if (T == 14) {                            // Charon: resurfaced plain, craters, canyon walls
+        vec2 w = p + 1300.0*vec2(fbm(p/6000.0, 4), fbm(p/6000.0 + 3.0, 4));
+        h = 0.7*manyCraters(p, 5200.0, 0.5, min(det, 5)) + 170.0*fbm(p/3000.0, det);
+        h += far*(900.0*smoothstep(-0.30, 0.10, sin(w.y/7600.0 + 0.9)) - 700.0*smoothstep(0.75, 0.95, sin(w.x/5200.0)) + 260.0*fbm(p/1900.0, min(det, 5)));
     } else {                                         // Mimas, Iapetus: saturated with craters
         h = manyCraters(p, 6500.0, 0.95, min(det + 1, 7)) + 330.0*fbm(p/3300.0, det) + far*1500.0*max(ridged(p/17000.0 + 1.0, 4) - 0.4, 0.0);
     }
@@ -123,9 +153,9 @@ float terrainHeight(int T, vec2 p, int det) {
     h *= mix(0.22, 1.0, smoothstep(300.0, 7000.0, r0));
     if (det <= 5) return h;                          // far tile: rubble is finer than its texels and would alias into spikes
     // Rubble and small pits; ice moons are smoother
-    float rough = T == 5 ? 0.2 : T == 2 || T == 6 ? 0.5 : 1.0;
+    float rough = T == 5 ? 0.2 : T == 2 || T == 6 || T == 11 || T == 13 ? 0.5 : 1.0;
     h += rough*(9.0*fbm(p/85.0 + 5.0, det) + 1.8*ridged(p/14.0, max(det - 3, 1)));
-    if (T != 5 && T != 6 && T != 1) h += (T == 2 ? 0.4 : 1.0)*manyCraters(p + 777.0, 240.0, T == 2 ? 0.2 : 0.6, clamp(det - 3, 1, 4));
+    if (T != 5 && T != 6 && T != 1 && T != 10 && T != 11 && T != 13) h += (T == 2 ? 0.4 : 1.0)*manyCraters(p + 777.0, 240.0, T == 2 ? 0.2 : 0.6, clamp(det - 3, 1, 4));
     return h;
 }
 

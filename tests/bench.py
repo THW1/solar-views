@@ -17,7 +17,8 @@ w, h = map(int, (sys.argv[2] if len(sys.argv) > 2 else "1280x720").split("x"))
 def spin(sec):
     end = time.time() + sec
     while time.time() < end: app.processEvents(); time.sleep(.001)
-for view, body, hour in [(0, "io", 14), (0, "io", 22), (0, "mimas", 14), (0, "ganymede", 10), (1, "io", 10), (1, "saturn", 10), (2, "titan", 10), (2, "mimas", 14)]:
+for view, body, hour in [(0, "io", 14), (0, "io", 22), (0, "mimas", 14), (0, "ganymede", 10), (1, "io", 10), (1, "saturn", 10), (2, "titan", 10), (2, "mimas", 14),
+                         (0, "moon", 14), (0, "mars", 14), (0, "miranda", 14), (0, "triton", 14), (0, "pluto", 14), (0, "charon", 14), (1, "earth", 10)]:
     v = QQuickView(); v.setResizeMode(QQuickView.SizeRootObjectToView); v.resize(w, h)
     v.setInitialProperties({"fixedTime": dt.datetime(2026, 12, 24, hour).timestamp()*1000, "body": body, "view": view, "dayRhythm": True})
     v.setSource(QUrl.fromLocalFile(sys.argv[1])); v.show(); r = v.rootObject()

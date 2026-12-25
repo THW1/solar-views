@@ -2,12 +2,12 @@
     "KPackageStructure": "Plasma/Wallpaper",
     "KPlugin": {
         "Authors": [ { "Name": "Thomas Hartmann" } ],
-        "Description": "Views from the moons of Jupiter and Saturn, in real time or following your day",
+        "Description": "Views from Mars, the Moon and the moons of the outer planets, in real time or following your day",
         "Icon": "preferences-desktop-wallpaper",
         "Id": "io.github.thw1.solarviews",
         "License": "MIT",
         "Name": "Solar Views",
-        "Version": "0.2.0"
+        "Version": "0.3.0"
     },
     "X-KDE-ParentApp": "org.kde.plasmashell"
 }
