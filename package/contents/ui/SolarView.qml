@@ -41,6 +41,9 @@ Item {
     readonly property size px: Qt.size(Math.max(1, Math.round(width * Screen.devicePixelRatio * renderScale)),
                                        Math.max(1, Math.round(height * Screen.devicePixelRatio * renderScale)))
 
+    // CTX: Single place where time and settings turn into a picture; a new body is taken over only behind the closed cover.
+    // Used-by: package/contents/ui/SolarView.qml::timer, package/contents/ui/SolarView.qml::cover
+    // Invariant: changing is assigned last, because it can close the cover at once and so re-enter this function.
     function refresh() {
         if (width < 1 || height < 1) return;
         const now = fixedTime > 0 ? new Date(fixedTime) : new Date();
@@ -118,6 +121,8 @@ Item {
     Baked { id: groundMap; sourceItem: root.onGround ? ground : null; textureSize: Qt.size(root.px.width, root.groundRows); smooth: false }
 
     // Pass 3: light and sky, on every tick
+    // CTX: Values are packed into the w components to save uniforms; what each w means is documented once, in the shader.
+    // Depends: shaders-src/view.frag::buf, package/contents/code/ephemeris.mjs::scene
     ShaderEffect {
         id: fx
         anchors.fill: parent
@@ -170,6 +175,9 @@ Item {
         fragmentShader: "../shaders/view.frag.qsb"
     }
 
+    // CTX: Hides loading and body changes.
+    // Used-by: tests/test_view.py::cover
+    // Invariant: last child of the root item; it has to paint over the picture, and the test finds it by position.
     Rectangle {
         id: cover
         anchors.fill: parent

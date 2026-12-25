@@ -59,6 +59,10 @@ vec3 terrainAlbedo(int T, vec2 p, vec3 n, float h) {
 float ground(vec2 p) { return baked(heightTex, p, gInfo.y); }
 float fine(vec2 p, int det) { return terrainHeight(int(gInfo.x + 0.5), p, det) - dot(p, p)/(2.0*gInfo.y); }
 
+// CTX: Writes normal, distance and packed colour; the light pass unpacks them in the same order.
+// Used-by: shaders-src/view.frag::surface, shaders-src/view.frag::groundAt
+// Depends: package/contents/code/ephemeris.mjs::groundCamera
+// Invariant: colour is sqrt-encoded here and squared there; distance -1 means sky.
 void main() {
     int T = int(gInfo.x + 0.5); float pix = 2.0*gRight.w/gFwd.w;
     vec2 s = (vec2(qt_TexCoord0.x, mix(gInfo.z, 1.0, qt_TexCoord0.y))*2.0 - 1.0)*vec2(gUp.w, -1.0)*gRight.w;

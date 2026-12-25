@@ -81,6 +81,10 @@ float iceStain(int T, vec2 p) {
     return k;
 }
 
+// CTX: Shape of every landscape; det is the number of noise octaves and also a switch: 5 or less leaves out the rubble.
+// Used-by: shaders-src/bake.frag::main, shaders-src/ground.frag::fine
+// Invariant: near the observer heights stay low (factor 0.22), far ones below the rows left out by groundPart.
+// Depends: package/contents/ui/SolarView.qml::groundPart
 float terrainHeight(int T, vec2 p, int det) {
     float r0 = length(p), far = smoothstep(2500.0, 14000.0, r0), h;
     if (T == 1) {                                    // Io: stacked lava plains, isolated high mountains
@@ -159,6 +163,9 @@ float terrainHeight(int T, vec2 p, int det) {
     return h;
 }
 
+// CTX: Picks the finest tile that contains p; the limits are the TILE sizes less a small margin.
+// Used-by: shaders-src/ground.frag::ground, shaders-src/view.frag::surface
+// Invariant: channel i of the map belongs to TILE[i], as written by bake.frag.
 // Height above the observer's level, read from the map, lowered by the curvature of the moon
 float baked(sampler2D map, vec2 p, float radius) {
     float m = max(abs(p.x), abs(p.y)); int i = m < 240.0 ? 0 : m < 1380.0 ? 1 : m < 7900.0 ? 2 : 3;

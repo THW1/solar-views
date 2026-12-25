@@ -61,6 +61,9 @@ int terrain() { return int(bodyInfo.x + 0.5); }
 
 #include "terrain.glsl"
 // ---------- sky ----------
+// CTX: Decodes the star data texture; the picture itself is not meant to be looked at.
+// Depends: tools/make_textures.py::best
+// Invariant: 256x128 cells, right ascension 0 in the middle, colours 256 texels to the right of the positions.
 vec3 stars(vec3 rd) {
     vec3 e = starX.xyz*rd.x + starY.xyz*rd.y + starZ.xyz*rd.z;
     // starTex: 256x128 equirect cells; left half = offset u, offset v, brightness; right half = colour
@@ -82,6 +85,9 @@ vec3 stars(vec3 rd) {
     return col + vec3(0.030,0.029,0.034)*clamp(3.0*camRight.w, 0.25, 1.0)*band*(0.3 + n)*(1.0 - 0.75*dust);
 }
 
+// CTX: Reads the prefiltered ring profile; the texture layout is a contract with the script that builds it.
+// Depends: tools/make_textures.py::rings
+// Invariant: 2048 texels wide, 8 rows, row n averaged over 2^n texels.
 vec4 ringAt(float r, float width) {                  // width: radial extent covered by a pixel or penumbra
     if (ringInfo.y == 0.0) return vec4(0.0);
     float span = ringInfo.y - ringInfo.x, x = (r - ringInfo.x)/span;
@@ -91,6 +97,9 @@ vec4 ringAt(float r, float width) {                  // width: radial extent cov
     vec4 t = mix(textureLod(extraTex, vec2(x, (l0 + 0.5)/8.0), 0.0), textureLod(extraTex, vec2(x, (min(l0 + 1.0, 7.0) + 0.5)/8.0), 0.0), lod - l0);
     return vec4(lin(t.rgb/max(t.a, 0.004)), t.a);    // Qt delivers premultiplied alpha
 }
+// CTX: One light function for planet, rings, moons and the viewed globe, so all of them agree in an eclipse.
+// Used-by: shaders-src/view.frag::planet, shaders-src/view.frag::ringRay, shaders-src/view.frag::moonDisc, shaders-src/view.frag::bodyGlobe
+// Invariant: the 0.01 below keeps the rings from shadowing themselves; at 0 they turn into noise.
 // Sunlight reaching a planet-centred point: planet shadow, optional ring shadow
 float lightAt(vec3 p, bool self) {
     float s = 1.0;

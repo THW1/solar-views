@@ -277,6 +277,9 @@ export function groundCamera(opt, aspect) {
  * Everything the shader needs. opt: { body, view, dayRhythm, west, cyclesPerDay }, aspect = w/h.
  * Lengths are in planet radii, except bodyPos (radii of the viewed body), all relative to the camera.
  */
+// CTX: The returned object is the whole contract with the picture; its fields are read by name in QML bindings.
+// Used-by: package/contents/ui/SolarView.qml::refresh, package/contents/ui/SolarView.qml::fx, tests/test_ephemeris.mjs
+// Invariant: a negative radius in moons[i] means "casts a shadow, is not drawn"; view.frag tests the sign.
 export function scene(date, opt, aspect) {
     const d = simulatedDays(date, opt);
     const isMoon = !!MOONS[opt.body], pName = planetOf(opt.body);
