@@ -77,7 +77,7 @@ export const MOONS = {
     ganymede:  { planet: "jupiter", r: 2631.2, gm: 9887.8, fov: [32, 15], terrain: 3 },
     callisto:  { planet: "jupiter", r: 2410.3, gm: 7179.3, fov: [26, 10], terrain: 4 },
     mimas:     { planet: "saturn", r: 198.2, gm: 2.503, fov: [62, 60], terrain: 7 },
-    enceladus: { planet: "saturn", r: 252.1, gm: 7.211, fov: [55, 50], terrain: 6 },
+    enceladus: { planet: "saturn", r: 252.1, gm: 7.211, fov: [55, 50], terrain: 6, southUp: true },   // geysers at the south pole
     tethys:    { planet: "saturn", r: 531.1 },
     dione:     { planet: "saturn", r: 561.4 },
     rhea:      { planet: "saturn", r: 763.8 },
@@ -273,6 +273,39 @@ export function groundCamera(opt, aspect) {
     return camera(flat, [0, 0, 1], tanV, 0.30*aspect*side, -0.42);
 }
 
+/** Repeatable random number 0..1 for whole numbers a, b. */
+const chance = (a, b) => { const x = Math.sin(a*127.1 + b*311.7)*43758.5453; return x - Math.floor(x); };
+const LIFE = 1100;                            // seconds, dust devil
+
+/**
+ * What moves on the viewed body: three groups of four numbers, and in rate the fastest motion (rad/s of simulated time).
+ * Io: flights of plume particles since J2000. Enceladus: strength of the geysers. Mars, surface: dust devils
+ * { east, north (m from the observer), radius (m), strength }.
+ */
+// CTX: Three chains of dust devils, each a new one every LIFE seconds; whether it exists depends on the hour.
+// Used-by: shaders-src/view.frag::devils, shaders-src/view.frag::geysers, shaders-src/view.frag::plumeAt
+// Invariant: depends on simulated time only, so every monitor shows the same.
+export function alive(opt, d, state, noon) {
+    const none = [0, 0, 0, 0], live = [none, none, none]; let rate = 0;
+    if (opt.body === "io") live[0] = [(d*86400/670) % 4096, 0, 0, 0];               // 670 s: up to 100 km and down again
+    if (opt.body === "enceladus") {
+        // Tides open the fractures: weakest closest to Saturn, about four times as bright farthest away
+        const { a, ecc } = ORBITS.enceladus;
+        live[0] = [1 + 0.6*Math.max(-1, Math.min(1, (len(state.pos)/a - 1)/ecc[0][0])), 0, 0, 0];
+    }
+    if (opt.body === "mars" && opt.view === SURFACE) for (let i = 0; i < 3; i++) {
+        const x = d*86400/LIFE + i/3, n = Math.floor(x), u = x - n, r = k => chance(n*3 + i, k);
+        const hour = 12 + noon, likely = Math.exp(-Math.pow((hour - 13.3)/2.2, 2));       // most of them around 13 h
+        if (r(1) > 0.75*likely) continue;
+        const side = opt.west ? -1 : 1, away = 3500 + 7000*r(2), speed = 5 + 9*r(3), dir = r(4) < 0.5 ? 1 : -1;
+        const north = (r(5) - 0.5)*0.9*away + dir*speed*(u - 0.5)*LIFE, east = side*away;
+        const size = 25 + 70*r(6)*r(6);
+        live[i] = [east, north, size, Math.min(1, 6*u, 6*(1 - u))*(0.55 + 0.45*r(7))];
+        rate = Math.max(rate, speed/away/3);         // soft edges: steps of a pixel do
+    }
+    return { live, rate };
+}
+
 /**
  * Everything the shader needs. opt: { body, view, dayRhythm, west, cyclesPerDay }, aspect = w/h.
  * Lengths are in planet radii, except bodyPos (radii of the viewed body), all relative to the camera.
@@ -313,13 +346,15 @@ export function scene(date, opt, aspect) {
         offset = mul(up, r);
         rate = (opt.dayRhythm ? TAU*opt.cyclesPerDay/86400 : TAU/T) / ORBIT_ALT;
     } else {
-        const tanV = Math.tan(body.fov[1]*RAD/2), up = unit(add(Z, Y, 0.22));
+        const tanV = Math.tan(body.fov[1]*RAD/2), up = unit(add(mul(Z, body.southUp ? -1 : 1), Y, 0.22));
         cam = camera(unit(mul(st.pos, -1)), up, tanV, 0.24*aspect, 0.14);     // follow the planet, not its mean place
         const toMoon = unit(add(add(cam.fwd, cam.right, -0.52*aspect*tanV), cam.up, -0.42*tanV));
         offset = mul(toMoon, -R / Math.sin(0.27*body.fov[1]*RAD));
         rate = TAU / (solarDay(opt.body) * 86400);
     }
     if (opt.dayRhythm && opt.view !== ORBIT) rate = TAU*opt.cyclesPerDay/86400;
+    const life = alive(opt, d, st, opt.view === SURFACE ? wrap(solarHour(opt.body, siteLon(opt), d) - 12, 24) : 0);
+    rate = Math.max(rate, life.rate*(opt.dayRhythm ? opt.cyclesPerDay : 1));
 
     const camPos = add(st.pos, offset);                       // km, planet-centred
     const names = Object.keys(MOONS).filter(k => MOONS[k].planet === pName);
@@ -343,6 +378,6 @@ export function scene(date, opt, aspect) {
 
     return { days: d, planet: pName, cam, sun, local, moons, sunVis, eclipse, shine, elev, rate, sunRad,
              planetPos: mul(camPos, -1/planet.r), bodyPos: mul(offset, -1/R), bodyAxes: [X, Y, Z],
-             look: planet, spin: ((planet.w[0] + planet.w[1]*d) % 360)*RAD, flat: planet.flat, planetSize, names,
+             look: planet, spin: ((planet.w[0] + planet.w[1]*d) % 360)*RAD, flat: planet.flat, planetSize, names, live: life.live,
              bodyScale: R/planet.r };
 }

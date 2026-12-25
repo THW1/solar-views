@@ -69,10 +69,7 @@ void main() {
     vec3 d = normalize(gFwd.xyz + s.x*gRight.xyz + s.y*gUp.xyz);
     fragColor = vec4(0.0, 0.0, -1.0, 0.0);
 
-    float eye = ground(vec2(0.0));                   // stand on the highest nearby spot, not in a pit
-    for (int i = 0; i < 6; i++) eye = max(eye, ground(60.0*vec2(cos(float(i)*1.047), sin(float(i)*1.047))));
-    eye += T == 5 ? 14.0 : 38.0;
-    float t = 4.0, dh = 0.0, tMax = 44000.0; bool hit = false;
+    float eye = eyeHeight(heightTex, gInfo.y, T), t = 4.0, dh = 0.0, tMax = 44000.0; bool hit = false;
     float t0 = t;
     for (int i = 0; i < 900; i++) {
         dh = eye + d.z*t - ground(d.xy*t);

@@ -118,6 +118,23 @@ for (const view of [E.SURFACE, E.ORBIT, E.HOVER]) for (const body of E.bodiesFor
         if (view !== E.ORBIT && body !== "mars") { const [z, x, y] = onScreen(s.cam, s.planetPos); assert(z > 0 && Math.abs(x) < 0.9 && Math.abs(y) < 0.9, `planet off screen ${id} ${x} ${y}`); }
         if (view === E.HOVER) { const [z, x, y] = onScreen(s.cam, s.bodyPos); assert(z > 0 && x < 0 && x > -1 && Math.abs(y) < 1, "moon off screen " + id); }
     }
+{   // Dust devils: by day only, in front of the observer, moving steadily; geysers: strongest farthest from Saturn
+    const opt = { body: "mars", view: E.SURFACE, dayRhythm: true, west: true, cyclesPerDay: 1 }; let seen = 0, last = null;
+    for (let m = 0; m < 5*1440; m++) {
+        const t = new Date(2027, 4, 1, 0, m), s = E.scene(t, opt, aspect), h = t.getHours() + t.getMinutes()/60;
+        s.live.forEach((v, i) => {
+            if (v[3] <= 0) return;
+            seen++; assert(h > 7 && h < 19, "dust devil at " + t); assert(v[0] < -3000 && v[2] >= 25 && v[2] <= 95);
+            const w = last?.[i]; if (w && w[3] > 0 && w[0] === v[0]) assert(Math.abs(v[1] - w[1]) < 14*63, "dust devil jumps");
+        });
+        last = s.live;
+    }
+    assert(seen > 200, "hardly any dust devils: " + seen);
+    assert(E.scene(new Date(), Object.assign({}, opt, { view: E.ORBIT }), aspect).live.every(v => v[3] === 0));
+    const g = []; for (let k = 0; k < 400; k++) { const d = 9800 + k*0.05; g.push([Math.hypot(...E.moonState("enceladus", d).pos), E.alive({ body: "enceladus", view: E.HOVER }, d, E.moonState("enceladus", d), 0).live[0][0]]); }
+    g.sort((a, b) => a[0] - b[0]); assert(g[0][1] < 0.45 && g.at(-1)[1] > 1.5 && g.every((v, i) => !i || v[1] >= g[i - 1][1] - 1e-9));
+    console.log("living worlds ok, dust devil minutes in 5 days:", seen);
+}
 // The landscape is rendered once, so its camera must agree with the moving one
 for (const body of E.bodiesFor(E.SURFACE)) {
     const opt = { body, view: E.SURFACE, dayRhythm: true, west: true, cyclesPerDay: 1 }, g = E.groundCamera(opt, aspect);

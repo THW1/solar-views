@@ -90,6 +90,7 @@ Item {
     /** Replays the next sky event, a further call the one after it. */
     function replayNext() { manual = { began: Date.now(), index: nextReplay++ }; refresh(); }
     function v4(a, w) { return Qt.vector4d(a[0], a[1], a[2], w); }
+    function life(i) { return s ? v4(s.live[i], s.live[i][3]) : Qt.vector4d(0, 0, 0, 0); }
     function moon(i) { return s && i < s.moons.length ? v4(s.moons[i], s.moons[i][3]) : Qt.vector4d(0, 0, 0, 0); }
 
     onViewChanged: refresh()
@@ -198,6 +199,9 @@ Item {
         property vector4d starX: root.v4(starM[0], 0)
         property vector4d starY: root.v4(starM[1], 0)
         property vector4d starZ: root.v4(starM[2], 0)
+        property vector4d live0: root.life(0)
+        property vector4d live1: root.life(1)
+        property vector4d live2: root.life(2)
         property vector4d moon0: root.moon(0)
         property vector4d moon1: root.moon(1)
         property vector4d moon2: root.moon(2)

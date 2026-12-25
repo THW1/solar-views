@@ -51,6 +51,7 @@ Couplings that no import shows:
 - package/contents/code/ephemeris.mjs::MOONS → tools/make_textures.py::atlas (order of the moons)
 - package/contents/code/ephemeris.mjs::PLANETS → package/contents/images (file names: planet id, `extra`)
 - shaders-src/ground.frag::main → shaders-src/view.frag::surface (packing of the ground map)
+- package/contents/code/ephemeris.mjs::alive → shaders-src/view.frag::devils, shaders-src/view.frag::geysers, shaders-src/view.frag::plumeAt (meaning of live0 to live2)
 - tools/make_textures.py::rings → shaders-src/view.frag::ringAt; tools/make_textures.py::best → shaders-src/view.frag::stars
 - tools/fit_moons.py::frame → package/contents/code/ephemeris.mjs::starFrame (same world frame)
 - tests/dump_reference.py → tools/fit_moons.py::equinoctial (executes the file up to there)

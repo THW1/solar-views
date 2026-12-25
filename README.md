@@ -1,4 +1,4 @@
-# Solar Views 0.5
+# Solar Views 0.6
 
 Plasma 6 wallpaper that also serves as lock screen ("screensaver"): views from the Moon, Mars and the moons of the
 outer planets, in real time or following your day.
@@ -56,6 +56,15 @@ central shadow meets Earth (within 15 minutes; cases that just graze the rim asi
 2050, and all 44 double shadows on Jupiter of the next 500 days (within 4 minutes). From one place on the Moon the
 middle of a lunar eclipse can differ by up to 43 minutes from the time in an almanac, and a few eclipses that are partial from Earth are
 total there. The times for Jupiter are those on the spot; telescopes on Earth see them 33-54 minutes later.
+
+## Living worlds
+
+- **Io:** eight volcanic plumes at their real places, 90 to 385 km high, in orbit and hovering view. On the night side their
+  tops still catch the Sun. No known plume can be seen from the landing sites, so the one on the horizon there is invented.
+  All of them erupt all the time; in reality many rest for years.
+- **Enceladus:** the geysers at the south pole, in orbit and hovering view. They shine when the Sun is behind them, and grow
+  stronger the farther Enceladus is from Saturn. The hovering view has south at the top to keep them in the picture.
+- **Mars:** dust devils cross the plain, mostly in the hours around 13 h. Each one lives for 18 minutes.
 
 ## What is real, what is staged
 

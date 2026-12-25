@@ -18,7 +18,8 @@
 //              Moon maps: centre = planet-facing side, east to the right.
 // Related:     shaders-src/terrain.glsl, bake.frag, ground.frag; package/contents/code/ephemeris.mjs::scene
 //              supplies the geometry, its PLANETS table the looks (shine, haze, rings, extra).
-// Limitations: Brightness is staged: night ground, stars and planetshine are lifted above
+// Limitations: Io's vents all erupt at once and all the time; in reality most rest for years.
+//              Brightness is staged: night ground, stars and planetshine are lifted above
 //              photographic values, otherwise half of every cycle would be a black screen.
 // === END CONTEXT ===
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -42,6 +43,7 @@ layout(std140, binding = 0) uniform buf {
                                             // axZ.w = radius of the viewed body in planet radii
     vec4 locE; vec4 locN; vec4 locU;        // observer's east, north, up
     vec4 starX; vec4 starY; vec4 starZ;     // world axes in ICRF
+    vec4 live0; vec4 live1; vec4 live2;     // what moves on the viewed body, see ephemeris.mjs::alive
     vec4 moon0; vec4 moon1; vec4 moon2; vec4 moon3; vec4 moon4; vec4 moon5; vec4 moon6;  // w = radius, negative = shadow only
 };
 layout(binding = 1) uniform sampler2D planetTex;
@@ -279,6 +281,96 @@ vec4 bodyGlobe(vec3 rd, float shineLevel) {
     return mix(halo, vec4(col, 1.0), cov);
 }
 
+// ---------- living worlds: plumes, geysers, dust devils ----------
+// Sunlight at a point p above the viewed body (from its centre, in its radii): not in its own shadow, not in the planet's
+float aboveShadow(vec3 p) { float b = dot(p, sun.xyz); return b > 0.0 ? 1.0 : smoothstep(0.99, 1.01, length(p - b*sun.xyz)); }
+float lightAbove(vec3 p) { return aboveShadow(p)*lightAt((bodyPos.xyz + p)*axZ.w - planetPos.xyz, false); }
+// Distance to the globe along the ray, or far away
+float globeHit(vec3 rd) {
+    float t = dot(bodyPos.xyz, rd), h = 1.0 - dot(bodyPos.xyz, bodyPos.xyz) + t*t;
+    return bodyPos.w > 0.5 && t > 0.0 && h > 0.0 ? t - sqrt(h) : 1e6;
+}
+// Vents of Io: east longitude, latitude (deg), height (km), strength. Places: IAU names; heights: Voyager, Galileo, Cassini
+const vec4 VENT[8] = vec4[8](
+    vec4(206.1, -1.5, 100.0, 1.0),   // Prometheus
+    vec4(104.7, -18.7, 300.0, 0.7),  // Pele
+    vec4(245.3, 24.5, 95.0, 0.8),    // Amirani
+    vec4(57.4, 18.2, 200.0, 0.6),    // Loki
+    vec4(150.3, -29.3, 110.0, 0.8),  // Marduk
+    vec4(186.0, 18.0, 90.0, 0.8),    // Zamama
+    vec4(304.0, -45.0, 90.0, 0.7),   // Masubi
+    vec4(237.0, 63.0, 385.0, 0.4));  // Tvashtar
+// CTX: Ballistic fountain. Everything thrown out at one speed stays below the parabola H - x^2/4H and piles up
+// along it, which gives the umbrella; streaks run outwards in the time a particle needs for its flight.
+// Depends: package/contents/code/ephemeris.mjs::alive (live0.x = flights since the start)
+vec4 plumeAt(vec3 rd, vec3 v, float H, float strength, float tMax) {
+    vec3 c = bodyPos.xyz + v*(1.0 + 0.4*H); float t0 = dot(c, rd), R = 2.05*H, m = R*R - dot(c, c) + t0*t0;
+    if (m <= 0.0) return vec4(0.0);
+    float half_ = sqrt(m), a = max(t0 - half_, 0.0), b = min(t0 + half_, tMax); if (b <= a) return vec4(0.0);
+    vec3 x = normalize(cross(v, vec3(0.31, 0.17, 0.93))), y = cross(v, x); const int N = 30;
+    float ds = (b - a)/float(N), tau = 0.0;
+    for (int i = 0; i < N; i++) {
+        vec3 q = rd*(a + (float(i) + 0.3 + 0.4*h1(ivec3(gl_FragCoord.xy, 11)))*ds) - bodyPos.xyz;
+        float z = (length(q) - 1.0)/H, u = length(q - v*dot(q, v))/H, e = 1.0 - 0.25*u*u - z;   // e = depth below the canopy
+        if (z < 0.0 || e < 0.0) continue;
+        vec2 az = vec2(dot(q, x), dot(q, y))/(H*max(u, 0.05));
+        float streak = pow(noise3(vec3(az*7.0, 1.4*(u + z) - 2.0*live0.x)), 1.5)*1.7 + 0.25;
+        tau += ds/H*aboveShadow(q)*(1.3*smoothstep(0.0, 0.06, e)*exp(-e*e/0.012)*streak*smoothstep(0.0, 0.5, z + 0.12) + 0.10*streak*exp(-1.5*e) + 1.8*exp(-u*u/(0.003 + 0.012*z))*(1.0 - 0.6*z));
+    }
+    if (tau <= 0.0) return vec4(0.0);
+    float fwd = pow(sat(dot(rd, sun.xyz)), 4.0), k = 1.0 - exp(-0.30*strength*tau);
+    float l = lightAt((bodyPos.xyz + v*(1.0 + 0.75*H))*axZ.w - planetPos.xyz, false)*(0.50 + 1.6*fwd);
+    return vec4(vec3(0.66, 0.80, 1.0)*l*k, 0.25*k*l);
+}
+vec4 ioPlumes(vec3 rd) {
+    vec4 acc = vec4(0.0);
+    if (bodyPos.w < 0.5) {                           // no known vent is in view from the landing sites: an invented one behind the horizon
+        vec3 f = normalize(camFwd.xyz - locU.xyz*dot(camFwd.xyz, locU.xyz)), v = normalize(f - 0.62*camRight.w*camUp.w*camRight.xyz);
+        return plumeAt(rd, cos(0.20)*locU.xyz + sin(0.20)*v, 0.055, 1.0, 1e6);
+    }
+    float tMax = globeHit(rd);
+    for (int i = 0; i < 8; i++) {
+        vec2 a = radians(VENT[i].xy);
+        vec4 c = plumeAt(rd, axX.xyz*cos(a.x)*cos(a.y) + axY.xyz*sin(a.x)*cos(a.y) + axZ.xyz*sin(a.y), VENT[i].z/1821.6, VENT[i].w, tMax);
+        acc += (1.0 - acc.a)*c;
+    }
+    return acc;
+}
+// Geysers of Enceladus: jets along four parallel fractures at the south pole, inside a wide veil. Their ice grains
+// scatter light forwards, so they are faint with the Sun behind you and shine against it.
+vec3 geysers(vec3 rd) {
+    float tMax = globeHit(rd), sum = 0.0;
+    for (int i = 0; i < 13; i++) {
+        vec2 g = vec2((float(i % 4) - 1.5)*0.139, (float(i / 4) - 1.0)*0.19 + 0.05*sin(float(i)*2.4));   // 35 km apart, 130 km long
+        if (i == 12) g = vec2(0.0);
+        vec3 b = normalize(axX.xyz*(0.77*g.x - 0.64*g.y) + axY.xyz*(0.64*g.x + 0.77*g.y) - axZ.xyz);
+        vec3 D = normalize(b + 0.16*vec3(sin(float(i)*5.1), sin(float(i)*3.7 + 1.0), 0.0)*(i == 12 ? 0.0 : 1.0)), P = bodyPos.xyz + b;
+        float c = dot(rd, D), d = -dot(rd, P), e = -dot(D, P), den = max(1.0 - c*c, 0.02);
+        float s = max((e - c*d)/den, 0.0), t = dot(rd, P + s*D);
+        if (t <= 0.0 || t > tMax) continue;
+        float w = i == 12 ? 0.16 + 0.42*s : 0.010 + 0.075*s, q = length(rd*t - P - s*D)/w;
+        float power = i == 12 ? 0.085 : 0.006 + 0.010*h1(ivec3(i, 3, 8));
+        sum += power/w*exp(-q*q - s/(i == 12 ? 0.95 : 0.55))*lightAbove(b + s*D);
+    }
+    float fwd = sat(0.5 + 0.5*dot(rd, sun.xyz));
+    return vec3(0.80,0.90,1.0)*sum*live0.x*(0.10 + 1.5*pow(fwd, 5.0));
+}
+// Dust devil m: east, north (m from the observer), radius (m), strength. l = light, far = distance of the ground (m, < 0 = sky)
+void dustDevil(inout vec3 c, vec3 d, vec4 m, float far, vec3 s, float l) {
+    float dist = length(m.xy); if (m.w <= 0.0) return;
+    vec2 to = m.xy/dist; float toward = dot(d.xy, to); if (toward <= 0.0) return;
+    float t = dist/toward; if (far > 0.0 && far < dist) return;
+    float base = baked(heightTex, m.xy, axX.w), H = m.z*9.0, z = (eyeHeight(heightTex, axX.w, 10) + d.z*t - base)/H;
+    if (z < -0.02 || z > 1.0) return;
+    float x = (d.x*to.y - d.y*to.x)*t/m.z - 2.2*z*z - 0.35*sin(5.0*z + m.x*0.002);         // leans with the wind
+    float w = 0.40 + 1.1*z, q = x/w; if (abs(q) > 1.6) return;
+    float n = noise3(vec3(q*2.2, z*9.0 - 0.0008*(m.x + m.y), m.x*0.004));
+    float a = m.w*exp(-1.8*q*q)*(0.45 + 0.9*n)*smoothstep(-0.02, 0.03, z)*(1.0 - smoothstep(0.35, 1.0, z));
+    a += m.w*0.5*exp(-pow(x/1.5, 2.0) - z*z*180.0);                                          // skirt of raised dust
+    vec3 dust = vec3(0.86,0.56,0.36)*l*(0.80 + 0.45*pow(sat(dot(d, s)), 3.0) - 0.25*q*sign(dot(vec2(to.y, -to.x), s.xy)));
+    c = mix(c, dust, sat(a)*0.75*exp(-t/24000.0));
+}
+
 // ---------- surface view ----------
 vec4 groundAt(vec2 uv) {
     return uv.y < axY.w ? vec4(0.0, 0.0, -1.0, 0.0) : textureLod(groundTex, vec2(uv.x, (uv.y - axY.w)/(1.0 - axY.w)), 0.0);
@@ -302,6 +394,11 @@ vec3 marsSky(vec3 d, vec3 s) {
     c.r *= 1.0 - 0.45*low*exp(-g/0.35);
     return c;
 }
+void devils(inout vec3 c, vec3 d, float far, vec3 s) {
+    if (live0.w + live1.w + live2.w <= 0.0) return;
+    float l = smoothstep(-0.05, 0.5, s.z);
+    dustDevil(c, d, live0, far, s, l); dustDevil(c, d, live1, far, s, l); dustDevil(c, d, live2, far, s, l);
+}
 vec3 surface(vec3 rd, float starLevel, float shineLevel) {
     vec3 d = vec3(dot(rd, locE.xyz), dot(rd, locN.xyz), dot(rd, locU.xyz));
     vec3 s = vec3(dot(sun.xyz, locE.xyz), dot(sun.xyz, locN.xyz), dot(sun.xyz, locU.xyz));
@@ -316,7 +413,12 @@ vec3 surface(vec3 rd, float starLevel, float shineLevel) {
     bool mars = terrain() == 10;
     if (t < 0.0) {
         vec3 c = sky(rd, starLevel);
-        if (mars) return c*exp(-0.35/max(d.z + 0.05, 0.05)) + marsSky(d, s) + sunGlow(rd)*glare*mix(vec3(0.55,0.75,1.0), vec3(1.0), sat(s.z*3.0))*0.7;
+        if (mars) {
+            c = c*exp(-0.35/max(d.z + 0.05, 0.05)) + marsSky(d, s);
+            devils(c, d, t, s);
+            return c + sunGlow(rd)*glare*mix(vec3(0.55,0.75,1.0), vec3(1.0), sat(s.z*3.0))*0.7;
+        }
+        if (terrain() == 1) { vec4 p = ioPlumes(rd); c = c*(1.0 - p.a) + p.rgb; }
         c += sunGlow(rd)*glare;
         if (titan) c = c*(bodyInfo.w > 0.5 ? 0.30 : 0.0) + haze;    // real haze is opaque; thinned only in day rhythm
         return c;
@@ -343,6 +445,7 @@ vec3 surface(vec3 rd, float starLevel, float shineLevel) {
     if (mars) {
         c += alb*vec3(1.0,0.72,0.50)*0.26*smoothstep(-0.20, 0.35, s.z)*(0.5 + 0.5*n.z);       // light from the sky
         c = mix(marsSky(normalize(vec3(d.xy, 0.02)), s)*0.9, c, exp(-t/24000.0));
+        devils(c, d, t, s);
     }
     if (titan) {
         c = alb*vec3(1.0,0.66,0.34)*1.5*(hazeDay*(0.45 + 0.55*n.z) + 0.02);
@@ -366,6 +469,8 @@ void main() {
     else {
         c = sky(rd, starLevel);
         if (terrain() > 0) { vec4 g = bodyGlobe(rd, shineLevel); c = g.rgb + (1.0 - g.a)*c; }
+        if (terrain() == 1) { vec4 p = ioPlumes(rd); c = c*(1.0 - p.a) + p.rgb; }
+        if (terrain() == 6) c += geysers(rd);
         c += sunGlow(rd)*planetInfo.z;
     }
     c = c*(1.0 + c*0.12)/(1.0 + c);                  // soft shoulder for highlights

@@ -172,3 +172,9 @@ float baked(sampler2D map, vec2 p, float radius) {
     float m = max(abs(p.x), abs(p.y)); int i = m < 240.0 ? 0 : m < 1380.0 ? 1 : m < 7900.0 ? 2 : 3;
     return textureLod(map, clamp(p/TILE[i]*0.5 + 0.5, 0.5/TILE_PX, 1.0 - 0.5/TILE_PX), 0.0)[i] - dot(p, p)/(2.0*radius);
 }
+// Height of the observer's eye: on the highest nearby spot, not in a pit
+float eyeHeight(sampler2D map, float radius, int T) {
+    float e = baked(map, vec2(0.0), radius);
+    for (int i = 0; i < 6; i++) e = max(e, baked(map, 60.0*vec2(cos(float(i)*1.047), sin(float(i)*1.047)), radius));
+    return e + (T == 5 ? 14.0 : 38.0);
+}
