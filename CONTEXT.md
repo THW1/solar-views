@@ -1,0 +1,72 @@
+# Project context: Solar Views
+Verified-at: 205ba7d
+
+## Purpose
+Plasma 6 wallpaper plugin that also serves as lock screen. Shows views from moons and planets, either in real
+time or with one local day mapped onto the user's day. User documentation: `README.md`.
+
+## Layout (load-bearing files only)
+```
+package/                     the installable plugin (what kpackagetool6 gets)
+  metadata.json              plugin id, version
+  contents/config/main.xml   settings: keys, defaults, limits
+  contents/ui/main.qml       Plasma entry point, passes settings on
+  contents/ui/config.qml     settings page
+  contents/ui/SolarView.qml  the picture: timer, texture loading, three render passes
+  contents/code/ephemeris.mjs  bodies, positions, time modes, cameras
+  contents/code/moons.mjs    orbit table, generated
+  contents/shaders/*.qsb     compiled shaders, committed
+  contents/images/           NOT in git, built by get_maps.sh
+shaders-src/                 shader sources: bake, ground, view + shared terrain.glsl
+tools/                       fit_moons.py (orbit table), make_textures.py (images)
+tests/                       orbit and geometry tests, display tests, benchmark, renderer
+examples/                    pictures, scene list, render script
+```
+
+## Flow
+```mermaid
+flowchart LR
+  S[main.xml settings] --> M[main.qml] --> V[SolarView.qml::refresh]
+  T[timer] --> V
+  V --> E[ephemeris.mjs::scene]
+  E --> F[view.frag: light and sky, every redraw]
+  E2[ephemeris.mjs::groundCamera] --> G[ground.frag: visible ground, once per place]
+  B[bake.frag: heights, once per body] --> G --> F
+  B --> F
+  F --> L[cached layer] --> C[cover] --> P[desktop or lock screen]
+```
+Build time: `get_maps.sh` → `tools/make_textures.py` → `contents/images`; `tools/fit_moons.py` → (pasted) `moons.mjs`;
+`build.sh` → `contents/shaders`.
+
+## Relationships
+Couplings that no import shows:
+- package/contents/config/main.xml:Body → package/contents/ui/config.qml::cfg_Body → package/contents/ui/main.qml (same for every key)
+- package/contents/code/ephemeris.mjs::scene → package/contents/ui/SolarView.qml::fx (field names)
+- package/contents/ui/SolarView.qml::fx → shaders-src/view.frag::buf (uniform names, meaning of the w components)
+- package/contents/code/ephemeris.mjs::MOONS → shaders-src/terrain.glsl::terrainHeight, shaders-src/ground.frag::terrainAlbedo (terrain numbers)
+- package/contents/code/ephemeris.mjs::MOONS → tools/make_textures.py::atlas (order of the moons)
+- package/contents/code/ephemeris.mjs::PLANETS → package/contents/images (file names: planet id, `extra`)
+- shaders-src/ground.frag::main → shaders-src/view.frag::surface (packing of the ground map)
+- tools/make_textures.py::rings → shaders-src/view.frag::ringAt; tools/make_textures.py::best → shaders-src/view.frag::stars
+- tools/fit_moons.py::frame → package/contents/code/ephemeris.mjs::starFrame (same world frame)
+- tests/dump_reference.py → tools/fit_moons.py::equinoctial (executes the file up to there)
+- examples/render.sh → tests/render.py (argument order)
+
+Adding a body touches: PLANETS or MOONS and LANDINGS in `ephemeris.mjs`, an orbit in `moons.mjs`, a branch in
+`terrain.glsl` and `ground.frag`, file lists in `get_maps.sh` and `make_textures.py`, the lists in `tests/test_view.py`,
+and the credits in `README.md`.
+
+## Run and test
+See "Development" in `README.md`. Without a GPU: `LIBGL_ALWAYS_SOFTWARE=1 QSG_RHI_BACKEND=opengl` under `xvfb-run`.
+`reference.json` and `astronomy-engine` for the orbit test are not in the repository.
+
+## Conventions
+- `.qsb` files are committed; a shader edit without `build.sh` has no effect.
+- Maps never enter git, and pictures only if their maps allow it (header of `get_maps.sh`, `examples/README.md`).
+- Brightness and landscapes are staged, positions are not; `README.md` tells users which is which.
+- Angles are radians; degrees appear only as literals and tables and are converted with `RAD` where they are used.
+
+## Known limitations
+- Never run in a real Plasma session or on a GPU so far; everything was tested with software OpenGL.
+- Accuracy and simplifications: header of `ephemeris.mjs`; staged brightness: header of `view.frag`.
+- Fit range of the orbits: header of `tools/fit_moons.py`.
