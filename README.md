@@ -44,7 +44,7 @@ keeps the result, so later starts are faster.
 ## Sky events
 
 - the Moon's shadow crosses Earth (solar eclipse, seen from beside the Moon)
-- Earth covers the Sun (lunar eclipse, seen from the Moon's surface; the next one is on 31 December 2028)
+- Earth covers the Sun (lunar eclipse, seen from the Moon's surface; the next total one is on 31 December 2028)
 - two moon shadows on Jupiter at once
 - Io or Europa passes in front of Jupiter, seen from the next moon out
 

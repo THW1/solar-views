@@ -78,6 +78,6 @@ The npm package `astronomy-engine` for the orbit test is not in the repository.
 ## Known limitations
 - Confirmed in a real Plasma session (Fedora, Radeon 880M) as wallpaper and lock screen. GPU load there is not
   measured; the automated tests and all timings use software OpenGL.
-- `PowerState.qml` and `WindowWatch.qml` use private KDE modules; tested with Plasma 6.7.
+- `PowerState.qml` and `WindowWatch.qml` use private KDE modules; tested with Plasma 6.7 and 6.8.
 - Accuracy and simplifications: header of `ephemeris.mjs`; staged brightness: header of `view.frag`.
 - Fit range of the orbits: header of `tools/fit_moons.py`.
