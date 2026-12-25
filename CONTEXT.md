@@ -1,5 +1,5 @@
 # Project context: Solar Views
-Verified-at: 239d5c6
+Verified-at: f04a412
 
 ## Purpose
 Plasma 6 wallpaper plugin that also serves as lock screen. Shows views from moons and planets, either in real
