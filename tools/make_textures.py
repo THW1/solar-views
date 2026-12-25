@@ -8,15 +8,18 @@
 #              stars.png must stay lossless and is read without filtering.
 #              <name>-shape.png: 128 slices of 128x128, 12 per row, of a cube of 2.6 body radii; distance to the
 #              surface in body radii, -0.25..0.25 in 16 bits (red high, green low). Read by view.frag::shapeAt.
-# Usage:       make_textures.py <CelestiaContent> <hygdata_v41.csv> <output dir>
+#              <site>-near.png, <site>-far.png: heights around a real landing site, 1024x1024, north up, observer in
+#              the middle; 16 bits (red high, green low) over a fixed range, blue = share of coarse data. Read by dem.glsl.
+# Usage:       make_textures.py <CelestiaContent> <hygdata_v41.csv> <NASA-3D-Resources> <output dir>
 # === END CONTEXT ===
 import csv, pathlib, struct, sys
 import numpy as np
-from scipy.ndimage import label
+from scipy.interpolate import LinearNDInterpolator
+from scipy.ndimage import gaussian_filter, label, map_coordinates
 from scipy.spatial import cKDTree
 from PIL import Image, ImageFilter
 Image.MAX_IMAGE_PIXELS = None
-src, hyg, out = map(pathlib.Path, sys.argv[1:4])
+src, hyg, nasa, out = map(pathlib.Path, sys.argv[1:5])
 load = lambda n: Image.open(next(p for d in ("hires", "medres") for e in ("jpg", "png") if (p := src / "textures" / d / f"{n}.{e}").exists()))
 # Dark bodies are brightened as a camera exposure would do; the maps hold true reflectance
 GAIN = {"moon": 1.9, "phobos": 2.2, "deimos": 2.2, "mars": 1.25, "mercury": 1.3, "ceres": 1.5, "67p": 1.3}
@@ -103,6 +106,38 @@ def shape(name, radius, N=128):
         img[r:r + N, col:col + N, 0], img[r:r + N, col:col + N, 1] = val[k] >> 8, val[k] & 255
     Image.fromarray(img).save(out / f"{name}-shape.png")
 shape("phobos", 11.1); shape("67p", 2.65)
+
+# Real landing sites: printable relief models from NASA's 3D Resources
+def relief(name, floor=None):
+    b = (nasa / "3D Printing" / name / f"{name}.stl").read_bytes(); n = int.from_bytes(b[80:84], "little")
+    v = np.frombuffer(np.frombuffer(b, np.uint8, 50*n, 84).reshape(n, 50)[:, 12:48].tobytes(), "<f4").reshape(-1, 3).astype(float)
+    v = np.unique(v.round(3), axis=0)
+    return v if floor is None else v[v[:, 2] > floor]              # without the base plate of the print
+# CTX: The models come without place or scale. Both were found by fitting the detailed model of each site into its
+# overview (correlation 0.98 and 0.998): tile = width (m) and centre (m east, north of the overview's centre), and
+# the line that turns its height units into metres of the overview. Checks: Mons Hadley 4.0 km above the plain (4.1-4.5 in the
+# literature), Mount Sharp 5.1 km (5.5). The overview of Gale is 1:1.9 million with heights stretched three times.
+# Used-by: shaders-src/dem.glsl::demHeight (ranges), package/contents/code/ephemeris.mjs::SITES (half widths)
+def site(name, far, near, eye, half):
+    (v, metres, up), (w, turn, width, centre, a, b) = far, near
+    mid = (v[:, :2].min(0) + v[:, :2].max(0))/2
+    size = np.ptp(v[:, :2], axis=0)*metres; cell = size.min()/512; gx, gy = (np.arange(0, s, cell) - s/2 for s in size)
+    grid = gaussian_filter(LinearNDInterpolator((v[:, :2] - mid)*metres, v[:, 2]*up, fill_value=np.median(v[:, 2])*up)(*np.meshgrid(gx, gy)), 1.0)
+    F = lambda x, y: map_coordinates(grid, [(y + size[1]/2)/cell, (x + size[0]/2)/cell], order=3, mode="nearest")   # steps of 12 m in the Apollo data
+    side = np.ptp(w[:, 0]); G = LinearNDInterpolator((w[:, :2] - (w[:, :2].min(0) + side/2))*turn*width/side + centre, w[:, 2]*a + b)
+    def height(half):
+        x = ((np.arange(1024) + 0.5)/512 - 1)*half; X, Y = np.meshgrid(x + eye[0], -x + eye[1])
+        h, g = F(X, Y), G(X, Y)
+        edge = np.clip((width/2 - 60 - np.maximum(np.abs(X - centre[0]), np.abs(Y - centre[1])))/700, 0, 1)
+        edge = np.where(np.isnan(g), 0, edge*edge*(3 - 2*edge)); return h + np.nan_to_num(g - h)*edge, edge
+    zero = float(height(20.0)[0].mean())
+    for part, r, lo, hi in (("near", half[0], -2500, 2500), ("far", half[1], -6000, 10000)):
+        h, fine = height(r); k = np.clip((h - zero - lo)/(hi - lo)*65535, 0, 65535).round().astype(int)
+        Image.fromarray(np.stack([k >> 8, k & 255, (255*(1 - fine)).astype(int)], -1).astype("uint8")).save(out / f"{name}-{part}.png")
+site("hadley", (relief("Apollo 15 - Landing Site", 1.0), 60000/255.5, 60000/255.5), (relief("Moon - Mount Hadley", -20), -1, 9456, (-3289, -1987), 32.096, 1334.1),
+     (-3289 + 2900, -1987 + 2480), (6000, 32000))
+site("gale", (relief("Gale Crater", 0.5), 1900, 1900/3), (relief("Mars - Gale Crater", -20), 1, 8741, (-18040, 46800), 39.298, 1708.9),
+     (-18040 - 600, 46800 + 600), (6000, 45000))
 
 W, H, best = 256, 128, {}
 for r in csv.DictReader(open(hyg)):

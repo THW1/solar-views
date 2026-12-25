@@ -29,6 +29,9 @@ echo "Fetching maps (CelestiaContent) ..."
 fetch celestia https://github.com/CelestiaProject/CelestiaContent b361bb6d993a48a6e3cbe0284c71585d8de9e5f9 "${maps[@]}"
 echo "Fetching stars (HYG database) ..."
 fetch hyg https://github.com/astronexus/HYG-Database c7f7f883fe678cc7680169a50ccd7dcc49b060ce /hyg/CURRENT/hygdata_v41.csv
+echo "Fetching landing sites (NASA 3D Resources, 100 MB) ..."
+sites=("Apollo 15 - Landing Site" "Moon - Mount Hadley" "Gale Crater" "Mars - Gale Crater")
+fetch nasa https://github.com/nasa/NASA-3D-Resources 11ebb4ee043715aefbba6aeec8a61746fad67fa7 "${sites[@]/#//3D Printing/}"
 mkdir -p package/contents/images
-python3 tools/make_textures.py .maps-cache/celestia .maps-cache/hyg/hyg/CURRENT/hygdata_v41.csv package/contents/images
+python3 tools/make_textures.py .maps-cache/celestia .maps-cache/hyg/hyg/CURRENT/hygdata_v41.csv .maps-cache/nasa package/contents/images
 echo "Done. .maps-cache can be deleted."

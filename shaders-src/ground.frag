@@ -19,10 +19,14 @@ layout(std140, binding = 0) uniform buf {
     vec4 gRight;        // camera in east/north/up; w = tan(vertical fov / 2)
     vec4 gUp;           // w = aspect ratio
     vec4 gFwd;          // w = pixel height
-    vec4 gInfo;         // x terrain type, y moon radius (m), z part of the picture above this map
+    vec4 gInfo;         // x terrain type, y moon radius (m), z part of the picture above this map, w height of the eye (m)
+    vec4 demInfo;       // measured ground: half widths of the two height images (m), 0 = none
 };
 layout(binding = 1) uniform sampler2D heightTex;
+layout(binding = 2) uniform sampler2D demNear;
+layout(binding = 3) uniform sampler2D demFar;
 #include "terrain.glsl"
+#include "dem.glsl"
 
 vec3 terrainAlbedo(int T, vec2 p, vec3 n, float h) {
     float a = fbm(p/900.0, 5) + 0.5, b = fbm(p/170.0 + 31.0, 4) + 0.5, c = fbm(p/5200.0 + 11.0, 4) + 0.5;
@@ -64,7 +68,7 @@ vec3 terrainAlbedo(int T, vec2 p, vec3 n, float h) {
 }
 
 float ground(vec2 p) { return baked(heightTex, p, gInfo.y); }
-float fine(vec2 p, int det) { return terrainHeight(int(gInfo.x + 0.5), p, det) - dot(p, p)/(2.0*gInfo.y); }
+float fine(vec2 p, int det) { return landHeight(int(gInfo.x + 0.5), p, det) - dot(p, p)/(2.0*gInfo.y); }
 
 // CTX: Writes normal, distance and packed colour; the light pass unpacks them in the same order.
 // Used-by: shaders-src/view.frag::surface, shaders-src/view.frag::groundAt
@@ -76,7 +80,7 @@ void main() {
     vec3 d = normalize(gFwd.xyz + s.x*gRight.xyz + s.y*gUp.xyz);
     fragColor = vec4(0.0, 0.0, -1.0, 0.0);
 
-    float eye = eyeHeight(heightTex, gInfo.y, T), t = 4.0, dh = 0.0, tMax = 44000.0; bool hit = false;
+    float eye = eyeHeight(heightTex, gInfo.y, gInfo.w), t = 4.0, dh = 0.0, tMax = 44000.0; bool hit = false;
     float t0 = t;
     for (int i = 0; i < 900; i++) {
         dh = eye + d.z*t - ground(d.xy*t);
@@ -91,7 +95,7 @@ void main() {
     vec2 p = d.xy*t; float e = max(0.12, t*pix*1.0); int det = t < 1500.0 ? 9 : t < 8000.0 ? 7 : 5;
     float h0 = fine(p, det), hx = fine(p + vec2(e, 0), det), hy = fine(p + vec2(0, e), det);
     vec3 n = normalize(vec3(h0 - hx, h0 - hy, e));
-    vec3 alb = terrainAlbedo(T, p, n, terrainHeight(T, p, 4));
+    vec3 alb = terrainAlbedo(T, p, n, landHeight(T, p, 4));
     float g = noise(p/0.9)*0.5 + noise(p/3.1)*0.5; alb *= 0.86 + 0.28*mix(g, 0.5, smoothstep(200.0, 900.0, t));
     uvec3 k = uvec3(clamp(sqrt(alb), 0.0, 1.0)*255.0 + 0.5);   // sqrt: finer steps in dark tones
     fragColor = vec4(n.xy, t, float(k.x | k.y << 8u | k.z << 16u));

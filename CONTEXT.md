@@ -19,7 +19,7 @@ package/                     the installable plugin (what kpackagetool6 gets)
   contents/code/events.mjs   sky events: search, and which one is on screen when
   contents/shaders/*.qsb     compiled shaders, committed
   contents/images/           NOT in git, built by get_maps.sh
-shaders-src/                 shader sources: bake, ground, view + shared terrain.glsl
+shaders-src/                 shader sources: bake, ground, view + shared terrain.glsl and dem.glsl (measured ground)
 tools/                       fit_moons.py (orbit table), make_textures.py (images)
 tests/                       orbit and geometry tests, display tests, real Plasma session, benchmark, renderer
 .github/workflows/tests.yml  runs the tests on every push
@@ -51,6 +51,7 @@ Couplings that no import shows:
 - package/contents/code/ephemeris.mjs::MOONS → tools/make_textures.py::atlas (order of the moons)
 - package/contents/code/ephemeris.mjs::PLANETS → package/contents/images (file names: planet id, `extra`)
 - tools/make_textures.py::shape → shaders-src/view.frag::shapeAt (layout of the 3D shapes, body axes); its radius argument = r in package/contents/code/ephemeris.mjs
+- tools/make_textures.py::site → shaders-src/dem.glsl::demHeight (height ranges, blue channel), package/contents/code/ephemeris.mjs::SITES (half widths)
 - shaders-src/ground.frag::main → shaders-src/view.frag::surface (packing of the ground map)
 - package/contents/code/ephemeris.mjs::alive → shaders-src/view.frag::devils, shaders-src/view.frag::geysers, shaders-src/view.frag::plumeAt (meaning of live0 to live2)
 - tools/make_textures.py::rings → shaders-src/view.frag::ringAt; tools/make_textures.py::best → shaders-src/view.frag::stars
@@ -76,6 +77,7 @@ The npm package `astronomy-engine` for the orbit test is not in the repository.
 - Maps never enter git, and pictures only if their maps allow it (header of `get_maps.sh`, `examples/README.md`).
 - Brightness and landscapes are staged, positions are not; `README.md` tells users which is which.
 - No generator functions in the `.mjs` files: Qt 6.8 crashes on them, and with it the desktop.
+- Nor flatMap: Qt lacks it. Constants used by a function above their declaration make Qt warn, and the Python tests hang on that warning.
 - Angles are radians; degrees appear only as literals and tables and are converted with `RAD` where they are used.
 
 ## Known limitations

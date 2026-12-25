@@ -57,7 +57,7 @@ Item {
     property bool started: false        // the note is on screen, the heavy work may begin
     property bool opened: false         // the first picture has been shown
     property var s: null
-    readonly property var maps: [planetImg, bodyImg, extraImg, moonImg, shapeImg, starImg]
+    readonly property var maps: [planetImg, bodyImg, extraImg, moonImg, shapeImg, demNearImg, demFarImg, starImg]
     // A missing file counts as loaded; the caption then says what to do, instead of a screen that stays black
     readonly property bool missing: maps.some(i => i.status === Image.Error)
     readonly property bool ready: started && s !== null && !changing && maps.every(i => i.status === Image.Ready || i.status === Image.Error || String(i.source) === "")
@@ -116,6 +116,11 @@ Item {
     Map { id: shapeImg; source: root.shownView !== 0 && Eph.shaped(root.shownBody) ? "../images/" + root.shownBody + "-shape.png" : ""; mipmap: false }
     Map { id: moonImg; source: root.s && root.s.names.length ? "../images/" + root.s.planet + "-moons.jpg" : "" }
     Map { id: extraImg; source: root.s && root.s.look.extra ? "../images/" + root.s.look.extra : ""; mipmap: !(root.s && root.s.look.rings) }
+    // Real landing sites: measured heights
+    readonly property var site: shownView === 0 ? Eph.SITES[shownBody] ?? null : null
+    readonly property vector4d demInfo: site ? Qt.vector4d(site.dem[0], site.dem[1], 0, 0) : Qt.vector4d(0, 0, 0, 0)
+    Map { id: demNearImg; source: root.site ? "../images/" + root.shownBody + "-near.png" : ""; mipmap: false }
+    Map { id: demFarImg; source: root.site ? "../images/" + root.shownBody + "-far.png" : ""; mipmap: false }
     Map { id: starImg; source: "../images/stars.png"; mipmap: false; smooth: false }
 
     readonly property int terrain: Eph.terrainOf(shownBody, shownView)
@@ -129,6 +134,9 @@ Item {
         visible: false
         blending: false
         property real terrainType: root.terrain
+        property vector4d demInfo: root.demInfo
+        property var demNear: demNearImg
+        property var demFar: demFarImg
         fragmentShader: "../shaders/bake.frag.qsb"
     }
     // live: true re-renders only when the source item changes. Rejected: live: false + scheduleUpdate(),
@@ -138,7 +146,8 @@ Item {
 
     // The top rows show sky only; leaving them out saves 38 % of the largest texture. Whole rows, so
     // that both passes share one pixel grid.
-    property real groundPart: 0.62
+    // Real mountains stand higher than the invented ones.
+    property real groundPart: site ? 0.80 : 0.62
     readonly property int groundRows: Math.max(1, Math.round(px.height * groundPart))
     readonly property real groundTop: 1 - groundRows / px.height
     // Pass 2: visible ground, once per body, direction and size
@@ -152,7 +161,10 @@ Item {
         property vector4d gRight: g ? root.v4(g.right, g.tanV) : Qt.vector4d(1, 0, 0, 1)
         property vector4d gUp: g ? root.v4(g.up, width / height) : Qt.vector4d(0, 0, 1, 1)
         property vector4d gFwd: g ? root.v4(g.fwd, root.px.height) : Qt.vector4d(0, 1, 0, 1)
-        property vector4d gInfo: Qt.vector4d(root.terrain, root.bodyRadius, root.groundTop, 0)
+        property vector4d gInfo: Qt.vector4d(root.terrain, root.bodyRadius, root.groundTop, Eph.eyeOf(root.shownBody || "io"))
+        property vector4d demInfo: root.demInfo
+        property var demNear: demNearImg
+        property var demFar: demFarImg
         fragmentShader: "../shaders/ground.frag.qsb"
     }
     Baked { id: groundMap; sourceItem: root.onGround ? ground : null; textureSize: Qt.size(root.px.width, root.groundRows); smooth: false }
@@ -195,7 +207,7 @@ Item {
         property vector4d axX: root.v4(c ? c.bodyAxes[0] : zero, root.bodyRadius)
         property vector4d axY: root.v4(c ? c.bodyAxes[1] : zero, root.groundTop)
         property vector4d axZ: root.v4(c ? c.bodyAxes[2] : zero, c ? c.bodyScale : 0)
-        property vector4d locE: root.v4(c ? c.local[0] : zero, 0)
+        property vector4d locE: root.v4(c ? c.local[0] : zero, Eph.eyeOf(root.shownBody || "io"))
         property vector4d locN: root.v4(c ? c.local[1] : zero, 0)
         property vector4d locU: root.v4(c ? c.local[2] : zero, 0)
         // starFrame rows are the world axes in ICRF, which is what the shader sums over

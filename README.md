@@ -1,4 +1,4 @@
-# Solar Views 0.7
+# Solar Views 0.8
 
 Plasma 6 wallpaper that also serves as lock screen ("screensaver"): views from Mercury, the Moon, Mars and
 Phobos, Ceres, the moons of the outer planets and a comet, in real time or following your day.
@@ -13,7 +13,7 @@ Sister project: [Star Views](https://github.com/THW1/star-views), the night sky 
 
     sudo dnf install git python3-numpy python3-scipy python3-pillow
     git clone https://github.com/THW1/solar-views && cd solar-views
-    ./get_maps.sh                                      # maps, 3D shapes, stars; run again when updating to 0.7
+    ./get_maps.sh                                      # maps, 3D shapes, landscapes, stars; run again when updating to 0.8
     kpackagetool6 -t Plasma/Wallpaper -i package       # update: -u instead of -i
 
 - **Background:** right-click the desktop > Desktop and Wallpaper > Wallpaper type "Solar Views"
@@ -33,13 +33,28 @@ keeps the result, so later starts are faster.
 | Time | *Realistic*: real positions, now. *Day rhythm*: one local solar day = 24 h, noon at your noon |
 | Local days per Earth day | Day rhythm only: 1-24 cycles per day |
 | Viewpoint | Surface, low orbit (0.3 radii up; higher at Phobos and the comet), hovering at a moon |
-| Body | Mercury, Ceres, Mars, Comet 67P (not hovering), Moon, Phobos, Io, Europa, Ganymede, Callisto, Mimas, Enceladus, Titan, Iapetus, Miranda, Triton, Pluto, Charon; in orbit also Earth, Jupiter, Saturn, Uranus, Neptune; or a tour |
+| Body | Mercury, Ceres, Mars, Comet 67P (not hovering), Moon, Phobos, Io, Europa, Ganymede, Callisto, Mimas, Enceladus, Titan, Iapetus, Miranda, Triton, Pluto, Charon; in orbit also Earth, Jupiter, Saturn, Uranus, Neptune; the two landing sites below on the surface; or a tour |
 | Look west / east | Surface view: planet and Sun at sunset or at sunrise |
 | Sky events | *When they happen*: the view switches to an event while it lasts, in real time. *Also replay*: in addition, one of the coming events every so many minutes as a time lapse of 90 seconds (not on battery) |
 | Max. frames per second | Upper limit; reached in real-time orbit or at many cycles per day; otherwise a redraw every 0.3-3 s |
 | On battery, seconds between pictures | At least this long between two redraws while on battery (default 5). Hardly visible, except in the fast real-time orbit, which then moves in steps. 0 = no limit |
 | Full-screen windows | Stops redrawing on the screen that a full-screen window covers; the picture catches up afterwards. The lock screen always runs |
 | Render resolution | Lower this first if the desktop stutters; 200 % = antialiasing |
+
+## Real landing sites
+
+Surface views from measured ground instead of an invented one:
+
+- **Hadley Rille (Apollo 15):** on the rim of the rille. "West" looks over it to Mons Hadley Delta and the setting Sun, "east" to
+  Mons Hadley. Earth stands 63 degrees high in the south, above the picture.
+- **Gale Crater (Curiosity):** in the foothills of Mount Sharp, below Gediz Vallis. "East" looks up the mountain, "west"
+  along its foot to the crater rim.
+
+The heights come from relief models that NASA publishes for 3D printing, with 14 m (Hadley) and 20 m (Gale) between points close by
+and 120 to 400 m farther out. They carry no coordinates; place and scale were found by fitting the detailed model of each
+site into its overview. Mons Hadley then stands 4.0 km above the plain (4.1-4.5 in the literature) and Mount Sharp 5.1 km above the
+crater floor (5.5), so heights are good to about 10 %. Anything finer than the data, such as stones and small craters, is invented,
+and so are the colours.
 
 ## Sky events
 
@@ -71,7 +86,7 @@ total there. The times for Jupiter are those on the spot; telescopes on Earth se
 - Real: positions of planet, moons, Sun and stars; phases, eclipses, moon and ring shadows; libration.
 - In day rhythm the same model runs at another speed. It restarts on the 1st of each month (every midnight for
   slow moons at many cycles per day), so the *other* moons jump once then. Clock changes blend in over a day. In orbit view the camera's own orbit is locked to the clock.
-- Landscapes near the ground are invented, in the style of each moon.
+- Landscapes near the ground are invented, in the style of each moon, except at the two landing sites.
 - Night ground, stars and planetshine are brighter than a camera would show.
 - Titan: in realistic mode the haze hides everything from the ground. Day rhythm thins it so Saturn shows.
 - Saturn's rings are a thin line from Enceladus and Titan, which circle almost exactly in their plane. From Mimas
@@ -145,6 +160,8 @@ the finished package or its images is another: check these terms first.
 | Mars | FarGetaNik, from USGS and MSSS data | none stated |
 | Mercury; Ceres | CelestiaContent, from USGS maps; NASA maps with gaps filled by SevenSpheres | none stated |
 | Phobos; Deimos | A. Anpilogov after P. Stooke; P. Stooke | CC BY 3.0; CC0 |
+| Ground at Hadley Rille and Gale Crater | [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources): Ames Research Center, JPL (D. Ellison) | "free and without copyright" |
+| Overview of Gale Crater, from the same place | ESA/DLR/FU Berlin (Mars Express HRSC: K. Gwinner, J. Oberst, R. Jaumann, G. Neukum) | credit requested |
 | Shape of Phobos | [Ernst et al. 2023](https://doi.org/10.1186/s40623-023-01814-7) | CC BY 4.0 |
 | Shape of Comet 67P | ESA/Rosetta/NAVCAM | CC BY-SA 3.0 IGO |
 | Map of Comet 67P | ItzImcool; ESA/Rosetta/NAVCAM; ESA/Rosetta/MPS for OSIRIS Team MPS/UPD/LAM/IAA/SSO/INTA/UPM/DASP/IDA | CC BY-SA 4.0 |

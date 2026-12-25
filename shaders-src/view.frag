@@ -43,7 +43,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 axX; vec4 axY; vec4 axZ;           // body axes; axX.w = radius of the viewed body (m),
                                             // axY.w = part of the picture above the ground map,
                                             // axZ.w = radius of the viewed body in planet radii
-    vec4 locE; vec4 locN; vec4 locU;        // observer's east, north, up
+    vec4 locE; vec4 locN; vec4 locU;        // observer's east, north, up; locE.w = height of the eye (m)
     vec4 starX; vec4 starY; vec4 starZ;     // world axes in ICRF
     vec4 live0; vec4 live1; vec4 live2;     // what moves on the viewed body, see ephemeris.mjs::alive
     vec4 moon0; vec4 moon1; vec4 moon2; vec4 moon3; vec4 moon4; vec4 moon5; vec4 moon6;  // w = radius, negative = shadow only
@@ -430,7 +430,7 @@ void dustDevil(inout vec3 c, vec3 d, vec4 m, float far, vec3 s, float l) {
     float dist = length(m.xy); if (m.w <= 0.0) return;
     vec2 to = m.xy/dist; float toward = dot(d.xy, to); if (toward <= 0.0) return;
     float t = dist/toward; if (far > 0.0 && far < dist) return;
-    float base = baked(heightTex, m.xy, axX.w), H = m.z*9.0, z = (eyeHeight(heightTex, axX.w, 10) + d.z*t - base)/H;
+    float base = baked(heightTex, m.xy, axX.w), H = m.z*9.0, z = (eyeHeight(heightTex, axX.w, locE.w) + d.z*t - base)/H;
     if (z < -0.02 || z > 1.0) return;
     float x = (d.x*to.y - d.y*to.x)*t/m.z - 2.2*z*z - 0.35*sin(5.0*z + m.x*0.002);         // leans with the wind
     float w = 0.40 + 1.1*z, q = x/w; if (abs(q) > 1.6) return;

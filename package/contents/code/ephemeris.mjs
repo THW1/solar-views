@@ -6,7 +6,7 @@
 //              geometry, eclipses and phases stay consistent. Rejected: faking a Sun path on top of
 //              frozen bodies - phases of planet and moons would then contradict the lighting.
 //              ES module (.mjs), so QML and node tests load the same file. Qt's engine lacks object
-//              spread ({ ...a }), node does not: use Object.assign.
+//              spread ({ ...a }) and flatMap, node does not: use Object.assign and concat.
 //              Planet positions use JPL's approximate elements (~0.1 deg is plenty here).
 //              Pluto and Charon are each entered twice, as planet and as moon: whoever you are not
 //              standing on plays the planet. That covers a double planet without any special case.
@@ -133,16 +133,30 @@ const ORBIT_INC = 28 * RAD, ORBIT_FOV = 50;
 const LANDINGS = ["mercury", "moon", "mars", "phobos", "ceres", "io", "europa", "ganymede", "callisto", "mimas", "enceladus", "titan", "iapetus",
     "miranda", "triton", "pluto", "charon", "67p"];
 
+// Real landing sites: views from a measured landscape instead of an invented one. look: direction (deg from north over
+// east) for "west" and "east", chosen for the scenery with the setting or rising Sun still near; eye: height above the ground
+// (m); dem: half widths of the height images (m); air: distance range of dust devils (m).
+// CTX: Depends: tools/make_textures.py::site (half widths, place of the observer)
+export const SITES = {
+    hadley: { body: "moon", name: "Hadley Rille (Apollo 15)", lat: 26.1, lon: 3.6, look: [226, 62], fov: 50, eye: 12, dem: [6000, 32000] },
+    gale: { body: "mars", name: "Gale Crater (Curiosity)", lat: -4.73, lon: 137.4, look: [222, 155], fov: 40, eye: 14, dem: [6000, 45000], air: [900, 2600] }
+};
+
 /** Bodies that can be chosen for a viewpoint; the gas giants have no surface to stand on. */
 export function bodiesFor(view) {
-    if (view === SURFACE) return LANDINGS;
+    if (view === SURFACE) return LANDINGS.reduce((all, k) => all.concat(k, Object.keys(SITES).filter(s => SITES[s].body === k)), []);
     const moons = LANDINGS.filter(k => MOONS[k]);
     return view === HOVER ? moons : ["mercury", "earth", "mars", "ceres", "jupiter", "saturn", "uranus", "neptune", ...moons, "67p"];
 }
 /** Name for people */
-export const label = name => name === "67p" ? "Comet 67P" : name[0].toUpperCase() + name.slice(1);
-const bodyOf = name => MOONS[name] ?? PLANETS[name];
-const planetOf = name => MOONS[name]?.planet ?? name;
+export const label = name => SITES[name] ? SITES[name].name : name === "67p" ? "Comet 67P" : name[0].toUpperCase() + name.slice(1);
+const real = name => SITES[name]?.body ?? name;
+/** Options with a landing site replaced by its body. */
+const resolve = opt => SITES[opt.body] ? Object.assign({}, opt, { body: real(opt.body), site: SITES[opt.body] }) : opt;
+const bodyOf = name => MOONS[real(name)] ?? PLANETS[real(name)];
+const planetOf = name => MOONS[real(name)]?.planet ?? real(name);
+/** Height of the eye above the ground (m) */
+export const eyeOf = name => SITES[name]?.eye ?? (bodyOf(name)?.terrain === 5 ? 14 : 38);
 
 /** True where the body is drawn from a 3D shape instead of as a globe. */
 export const shaped = name => !!MOONS[name]?.shape || !!PLANETS[name]?.comet;
@@ -236,8 +250,9 @@ export function solarDay(name) {
     return TAU / ((MOONS[name] ? ORBITS[name].n : PLANETS[name].w[1]*RAD) - nSun);
 }
 
-const siteLat = name => bodyOf(name).lat ?? 0.10;
+const siteLat = opt => opt.site ? opt.site.lat*RAD : bodyOf(opt.body).lat ?? 0.10;
 const siteLon = opt => {
+    if (opt.site) return opt.site.lon*RAD;
     if (opt.view !== SURFACE) return Math.PI;      // hover: "noon" = Sun behind the camera, planet full
     if (!MOONS[opt.body]) return 0;                // planets: nothing hangs in the sky. On Mercury noon at 0 deg falls on perihelion
     const half = Math.tan(MOONS[opt.body].fov[0] * RAD / 2);
@@ -267,7 +282,8 @@ export function localDays(date) {
  * viewpoint equals the wall clock (times cyclesPerDay). Restarts on the 1st of each month, or every
  * midnight where a month would run more than MAX_AHEAD days ahead; the other moons jump once then.
  */
-export function simulatedDays(date, opt) {
+export function simulatedDays(date, options) {
+    const opt = resolve(options);
     if (!opt.dayRhythm) return daysSinceJ2000(date.getTime());
     const own = MOONS[opt.body] || opt.view !== ORBIT, P = own ? solarDay(opt.body) : 1;
     const daily = 31*opt.cyclesPerDay*P > MAX_AHEAD;
@@ -302,10 +318,15 @@ function sunVisible(sun, centre, radius, sunRad) {
  * on time: SolarView.qml renders the landscape once per result, so any time dependence would redo it
  * on every tick.
  */
-export function groundCamera(opt, aspect) {
+export function groundCamera(options, aspect) {
+    const opt = resolve(options);
+    if (opt.site) {
+        const a = opt.site.look[opt.west ? 0 : 1]*RAD;
+        return camera([Math.sin(a), Math.cos(a), 0], [0, 0, 1], Math.tan(opt.site.fov*RAD/2), 0, -0.34);
+    }
     const lon = siteLon(opt), side = opt.west ? 1 : -1, tanV = Math.tan(bodyOf(opt.body).fov[0]*RAD/2);
     if (!MOONS[opt.body]) return camera([-side, 0, 0], [0, 0, 1], tanV, 0, -0.42);                    // due west or east
-    const flat = unit([-Math.sin(lon), -Math.sin(siteLat(opt.body))*Math.cos(lon), 0]);               // towards the planet
+    const flat = unit([-Math.sin(lon), -Math.sin(siteLat(opt))*Math.cos(lon), 0]);               // towards the planet
     return camera(flat, [0, 0, 1], tanV, 0.30*aspect*side, -0.42);
 }
 
@@ -334,8 +355,9 @@ export function alive(opt, d, state, noon) {
         const x = d*86400/LIFE + i/3, n = Math.floor(x), u = x - n, r = k => chance(n*3 + i, k);
         const hour = 12 + noon, likely = Math.exp(-Math.pow((hour - 13.3)/2.2, 2));       // most of them around 13 h
         if (r(1) > 0.75*likely) continue;
-        const side = opt.west ? -1 : 1, away = 3500 + 7000*r(2), speed = 5 + 9*r(3), dir = r(4) < 0.5 ? 1 : -1;
-        const north = (r(5) - 0.5)*0.9*away + dir*speed*(u - 0.5)*LIFE, east = side*away;
+        const [near, far] = opt.site?.air ?? [3500, 10500], away = near + (far - near)*r(2), speed = 5 + 9*r(3), dir = r(4) < 0.5 ? 1 : -1;
+        const across = (r(5) - 0.5)*0.9*away + dir*speed*(u - 0.5)*LIFE, a = opt.site ? opt.site.look[opt.west ? 0 : 1]*RAD : (opt.west ? -1 : 1)*Math.PI/2;
+        const east = Math.sin(a)*away + Math.abs(Math.cos(a))*across, north = Math.cos(a)*away + Math.abs(Math.sin(a))*across;
         const size = 25 + 70*r(6)*r(6);
         live[i] = [east, north, size, Math.min(1, 6*u, 6*(1 - u))*(0.55 + 0.45*r(7))];
         rate = Math.max(rate, speed/away/3);         // soft edges: steps of a pixel do
@@ -350,7 +372,8 @@ export function alive(opt, d, state, noon) {
 // CTX: The returned object is the whole contract with the picture; its fields are read by name in QML bindings.
 // Used-by: package/contents/ui/SolarView.qml::refresh, package/contents/ui/SolarView.qml::fx, tests/test_ephemeris.mjs
 // Invariant: a negative radius in moons[i] means "casts a shadow, is not drawn"; view.frag tests the sign.
-export function scene(date, opt, aspect) {
+export function scene(date, options, aspect) {
+    const opt = resolve(options);
     const d = simulatedDays(date, opt);
     const isMoon = !!MOONS[opt.body], pName = planetOf(opt.body);
     const planet = PLANETS[pName], body = bodyOf(opt.body);
@@ -360,7 +383,7 @@ export function scene(date, opt, aspect) {
     let cam, offset, local = [X, Y, Z], elev = 1, rate;       // rate: fastest image motion, rad/s
 
     if (opt.view === SURFACE) {
-        const lon = siteLon(opt), lat = siteLat(opt.body), g = groundCamera(opt, aspect);
+        const lon = siteLon(opt), lat = siteLat(opt), g = groundCamera(opt, aspect);
         const up = add(add(mul(X, Math.cos(lat)*Math.cos(lon)), Y, Math.cos(lat)*Math.sin(lon)), Z, Math.sin(lat));
         const east = unit(cross(Z, up)), north = cross(up, east);
         const world = v => add(add(mul(east, v[0]), north, v[1]), up, v[2]);

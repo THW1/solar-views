@@ -118,7 +118,7 @@ print("sky events ok:", len(seen), "scenes")
 
 # 3. The landscape is there right after start, whatever came before
 noon = dt.datetime(2026, 12, 24, 14).timestamp()*1000
-for body in ["io", "mimas", "europa", "mars", "triton", "mercury", "ceres", "phobos"]:
+for body in ["io", "mimas", "europa", "mars", "triton", "mercury", "ceres", "phobos", "hadley", "gale"]:
     v, r = make(body=body, view=0, fixedTime=noon); wait(lambda: r.property("ready")); v.grabWindow()
     lum = luminance(v); rows = 34
     ground = [l for i, l in enumerate(lum) if i % rows > rows*0.8]
@@ -144,13 +144,13 @@ print("missing map ok")
 # 4. No mountain may reach the rows left out of the ground map
 import itertools
 from PySide6.QtGui import QImage
-for (w, h), body, west in itertools.product([(960, 270), (480, 300), (300, 480)], ["mercury", "ceres", "phobos", "67p", "moon", "mars", "io", "europa", "ganymede", "callisto", "titan", "enceladus", "mimas", "iapetus", "miranda", "triton", "pluto", "charon"], [True, False]):
-    pics = []
-    for part in [1.0, 0.62]:
+for (w, h), body, west in itertools.product([(960, 270), (480, 300), (300, 480)], ["hadley", "gale", "mercury", "ceres", "phobos", "67p", "moon", "mars", "io", "europa", "ganymede", "callisto", "titan", "enceladus", "mimas", "iapetus", "miranda", "triton", "pluto", "charon"], [True, False]):
+    pics = []; share = 0.80 if body in ("hadley", "gale") else 0.62        # as in SolarView.qml::groundPart
+    for part in [1.0, share]:
         v = QQuickView(); v.setResizeMode(QQuickView.SizeRootObjectToView); v.resize(w, h)
         v.setInitialProperties(dict(body=body, view=0, lookWest=west, fixedTime=noon, groundPart=part)); v.setSource(QUrl.fromLocalFile(str(qml))); v.show()
         wait(lambda: v.rootObject().property("ready")); v.grabWindow(); pics.append(v.grabWindow().convertToFormat(QImage.Format.Format_RGB32)); v.close()
-    top = range(0, int(h*0.38), 2)
+    top = range(0, int(h*(1 - share)), 2)
     worst = max(abs(pics[0].pixelColor(x, y).lightness() - pics[1].pixelColor(x, y).lightness()) for y in top for x in range(0, w, 3))
     assert worst <= 3, f"{body} west={west} {w}x{h}: ground cut off (difference {worst})"
 print("ground map covers all landscapes")

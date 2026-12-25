@@ -7,7 +7,7 @@
         "Id": "io.github.thw1.solarviews",
         "License": "MIT",
         "Name": "Solar Views",
-        "Version": "0.7"
+        "Version": "0.8"
     },
     "X-KDE-ParentApp": "org.kde.plasmashell"
 }

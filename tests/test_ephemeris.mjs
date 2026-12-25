@@ -112,7 +112,7 @@ for (const view of [E.SURFACE, E.ORBIT, E.HOVER]) for (const body of E.bodiesFor
         for (const [a, b, want] of [[right, right, 1], [up, up, 1], [fwd, fwd, 1], [right, up, 0], [right, fwd, 0], [up, fwd, 0]])
             assert(Math.abs(dot(a, b) - want) < 1e-9, "camera basis " + id);
         assert([s.sunVis, s.eclipse, s.shine, s.rate].every(Number.isFinite), id);
-        const dist = len(s.bodyPos), slot = s.names.indexOf(body);
+        const dist = len(s.bodyPos), slot = s.names.indexOf(E.SITES[body]?.body ?? body);
         if (slot >= 0) assert(s.moons[slot][3] < 0, "viewed moon must cast a shadow only " + id);
         assert(s.moons.every((m, i) => i === slot || m[3] > 0), id);
         if (view === E.SURFACE) assert(Math.abs(dist - 1) < 1e-9, id);
@@ -149,6 +149,17 @@ for (const view of [E.SURFACE, E.ORBIT, E.HOVER]) for (const body of E.bodiesFor
     }
     assert(back > 6 && back < 10, "days with the Sun running backwards: " + back);
     console.log("living worlds ok, dust devil minutes in 5 days:", seen);
+}
+{   // Real landing sites: Earth stands where the astronauts saw it from Hadley, high in the south; the Sun rises east, sets west
+    const at = (body, h, west = true) => E.scene(new Date(2026, 11, 25, h), { body, view: E.SURFACE, dayRhythm: true, west, cyclesPerDay: 1 }, aspect);
+    const s = at("hadley", 12), L = len(s.planetPos), [e, n, u] = s.local.map(a => dot(s.planetPos, a)/L);
+    const height = Math.asin(u)*180/Math.PI, dir = Math.atan2(e, n)*180/Math.PI;
+    assert(s.planet === "earth" && height > 55 && height < 73 && Math.abs(Math.abs(dir) - 180) < 25, `Earth at ${height} deg, direction ${dir}`);
+    for (const body of Object.keys(E.SITES)) {
+        assert(dot(at(body, 7).sun, at(body, 7).local[0]) > 0.7 && dot(at(body, 17).sun, at(body, 17).local[0]) < -0.7, body);
+        assert(E.bodiesFor(E.SURFACE).includes(body) && !E.bodiesFor(E.HOVER).includes(body) && !E.bodiesFor(E.ORBIT).includes(body));
+    }
+    console.log("landing sites ok, Earth from Hadley", height.toFixed(0), "deg high");
 }
 // The landscape is rendered once, so its camera must agree with the moving one
 for (const body of E.bodiesFor(E.SURFACE)) {
