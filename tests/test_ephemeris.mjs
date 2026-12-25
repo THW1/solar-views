@@ -32,7 +32,13 @@ for (const name of ["triton", "charon", "miranda", "phobos"]) {
     console.log(name.padEnd(10), "vs JPL Horizons", worst.toFixed(3), "deg");
     assert(worst < 0.5, name);
 }
-for (const [p, b] of [["earth", "Earth"], ["mars", "Mars"], ["jupiter", "Jupiter"], ["saturn", "Saturn"], ["uranus", "Uranus"], ["neptune", "Neptune"], ["pluto", "Pluto"]]) {
+for (const name of ["ceres", "67p"]) {          // direction of the Sun
+    const M = E.starFrame(name); let worst = 0;
+    for (const [jd, ...v] of horizons[name]) worst = Math.max(worst, deg(M.map(r => -(r[0]*v[0] + r[1]*v[1] + r[2]*v[2])), E.sunDirection(name, jd - 2451545)));
+    console.log(name.padEnd(10), "Sun direction vs JPL Horizons", worst.toFixed(3), "deg");
+    assert(worst < 0.4, name);
+}
+for (const [p, b] of [["mercury", "Mercury"], ["earth", "Earth"], ["mars", "Mars"], ["jupiter", "Jupiter"], ["saturn", "Saturn"], ["uranus", "Uranus"], ["neptune", "Neptune"], ["pluto", "Pluto"]]) {
     let worst = 0;
     for (let y = 2025; y < 2050; y += 0.37) {
         const t = new Date(Date.UTC(2000,0,1,12) + (y-2000)*365.25*864e5), v = A.HelioVector(b, t);
@@ -63,7 +69,7 @@ for (const body of E.bodiesFor(E.SURFACE)) for (const west of [true, false]) for
     const at = h => E.scene(new Date(2026, 11, day, h), { body, view: E.SURFACE, dayRhythm: true, west, cyclesPerDay: 1 }, 1.78).elev;
     // A Sun far from the equator (Uranus, Pluto) lowers noon and lifts midnight; the clock must still fit
     assert(at(12) > at(9) && at(12) > at(15) && at(0) < at(3) && at(0) < at(21) && Math.abs(at(9) - at(15)) < 0.05, body + [at(0),at(6),at(12),at(18)]);
-    if (!["miranda", "pluto", "charon"].includes(body)) assert(at(12) > 0.8 && at(0) < -0.8, body + [at(0), at(12)]);
+    if (!["miranda", "pluto", "charon", "67p"].includes(body)) assert(at(12) > 0.8 && at(0) < -0.8, body + [at(0), at(12)]);
     assert(at(12) > 0.2 && at(0) < 0, body + " has no day or no night");
 }
 // ... and simulated time never runs backwards or jumps, except at the documented restarts
@@ -112,10 +118,10 @@ for (const view of [E.SURFACE, E.ORBIT, E.HOVER]) for (const body of E.bodiesFor
         if (view === E.SURFACE) assert(Math.abs(dist - 1) < 1e-9, id);
         // Orbit tilt 28 deg plus a Sun up to 27 deg off the equator: at midnight at most 55 deg from straight below
         if (view === E.ORBIT) {
-            assert(Math.abs(dist - 1.3) < 1e-9, id);
-            if (dayRhythm && h % 24 === 0) assert(dot(s.sun, s.bodyPos) > (["uranus", "miranda", "pluto", "charon"].includes(body) ? -0.3 : 0.55)*1.3, "orbit midnight " + id);
+            const r = 1 + ((E.MOONS[body] ?? E.PLANETS[body]).alt ?? 0.3); assert(Math.abs(dist - r) < 1e-9, id);
+            if (dayRhythm && h % 24 === 0) assert(dot(s.sun, s.bodyPos) > (["uranus", "miranda", "pluto", "charon", "67p"].includes(body) ? -0.3 : 0.55)*r, "orbit midnight " + id);
         }
-        if (view !== E.ORBIT && body !== "mars") { const [z, x, y] = onScreen(s.cam, s.planetPos); assert(z > 0 && Math.abs(x) < 0.9 && Math.abs(y) < 0.9, `planet off screen ${id} ${x} ${y}`); }
+        if (view !== E.ORBIT && E.MOONS[body]) { const [z, x, y] = onScreen(s.cam, s.planetPos); assert(z > 0 && Math.abs(x) < 0.9 && Math.abs(y) < 0.9, `planet off screen ${id} ${x} ${y}`); }
         if (view === E.HOVER) { const [z, x, y] = onScreen(s.cam, s.bodyPos); assert(z > 0 && x < 0 && x > -1 && Math.abs(y) < 1, "moon off screen " + id); }
     }
 {   // Dust devils: by day only, in front of the observer, moving steadily; geysers: strongest farthest from Saturn
@@ -133,6 +139,15 @@ for (const view of [E.SURFACE, E.ORBIT, E.HOVER]) for (const body of E.bodiesFor
     assert(E.scene(new Date(), Object.assign({}, opt, { view: E.ORBIT }), aspect).live.every(v => v[3] === 0));
     const g = []; for (let k = 0; k < 400; k++) { const d = 9800 + k*0.05; g.push([Math.hypot(...E.moonState("enceladus", d).pos), E.alive({ body: "enceladus", view: E.HOVER }, d, E.moonState("enceladus", d), 0).live[0][0]]); }
     g.sort((a, b) => a[0] - b[0]); assert(g[0][1] < 0.45 && g.at(-1)[1] > 1.5 && g.every((v, i) => !i || v[1] >= g[i - 1][1] - 1e-9));
+    // The comet is awake in day rhythm, asleep at the end of 2026, and awake again at its perihelion in April 2028
+    const gas = (t, dayRhythm) => E.scene(new Date(t), { body: "67p", view: E.ORBIT, dayRhythm, cyclesPerDay: 1 }, aspect).live[0][0];
+    assert(gas("2026-12-25", true) > 0.9 && gas("2026-12-25", false) < 0.05 && gas("2028-04-09", false) > 0.9);
+    // Mercury: the Sun really runs backwards for a week around perihelion, seen from its surface
+    let back = 0; for (let d = 9800; d < 9800 + 88; d += 0.25) {
+        const lon = x => { const w = (329.599 + 6.1385108*x)*Math.PI/180, v = E.sunDirection("mercury", x); return Math.atan2(v[1], v[0]) - w; }, w = lon(d + 0.25) - lon(d);
+        if (Math.atan2(Math.sin(w), Math.cos(w)) > 0) back += 0.25;
+    }
+    assert(back > 6 && back < 10, "days with the Sun running backwards: " + back);
     console.log("living worlds ok, dust devil minutes in 5 days:", seen);
 }
 // The landscape is rendered once, so its camera must agree with the moving one

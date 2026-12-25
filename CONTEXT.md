@@ -50,6 +50,7 @@ Couplings that no import shows:
 - package/contents/code/ephemeris.mjs::MOONS → shaders-src/terrain.glsl::terrainHeight, shaders-src/ground.frag::terrainAlbedo (terrain numbers)
 - package/contents/code/ephemeris.mjs::MOONS → tools/make_textures.py::atlas (order of the moons)
 - package/contents/code/ephemeris.mjs::PLANETS → package/contents/images (file names: planet id, `extra`)
+- tools/make_textures.py::shape → shaders-src/view.frag::shapeAt (layout of the 3D shapes, body axes); its radius argument = r in package/contents/code/ephemeris.mjs
 - shaders-src/ground.frag::main → shaders-src/view.frag::surface (packing of the ground map)
 - package/contents/code/ephemeris.mjs::alive → shaders-src/view.frag::devils, shaders-src/view.frag::geysers, shaders-src/view.frag::plumeAt (meaning of live0 to live2)
 - tools/make_textures.py::rings → shaders-src/view.frag::ringAt; tools/make_textures.py::best → shaders-src/view.frag::stars
@@ -61,6 +62,7 @@ Couplings that no import shows:
 - tests/session.sh → package/contents/ui/SolarView.qml::refresh (adds a log line after the line that opens it)
 - tests/test_view.py → package/contents/ui/SolarView.qml::cover, package/contents/ui/SolarView.qml::note, package/contents/ui/SolarView.qml::caption (position among the children)
 
+A body that is no globe also needs a shape (tools/make_textures.py::shape, package/contents/code/ephemeris.mjs::shaped, shaders-src/view.frag::shaped).
 Adding a body touches: PLANETS or MOONS and LANDINGS in `ephemeris.mjs`, an orbit in `moons.mjs`, a branch in
 `terrain.glsl` and `ground.frag`, file lists in `get_maps.sh` and `make_textures.py`, the lists in `tests/test_view.py`,
 and the credits in `README.md`.

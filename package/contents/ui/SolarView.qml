@@ -57,8 +57,10 @@ Item {
     property bool started: false        // the note is on screen, the heavy work may begin
     property bool opened: false         // the first picture has been shown
     property var s: null
-    readonly property bool ready: started && s !== null && !changing && [planetImg, bodyImg, extraImg, moonImg, starImg]
-                                      .every(i => i.status === Image.Ready || String(i.source) === "")
+    readonly property var maps: [planetImg, bodyImg, extraImg, moonImg, shapeImg, starImg]
+    // A missing file counts as loaded; the caption then says what to do, instead of a screen that stays black
+    readonly property bool missing: maps.some(i => i.status === Image.Error)
+    readonly property bool ready: started && s !== null && !changing && maps.every(i => i.status === Image.Ready || i.status === Image.Error || String(i.source) === "")
     readonly property size px: Qt.size(Math.max(1, Math.round(width * Screen.devicePixelRatio * renderScale)),
                                        Math.max(1, Math.round(height * Screen.devicePixelRatio * renderScale)))
 
@@ -111,7 +113,8 @@ Item {
     component Map: Image { visible: false; asynchronous: true; mipmap: true }
     Map { id: planetImg; source: root.s ? "../images/" + root.s.planet + ".jpg" : ""; sourceSize.width: root.planetMapWidth }
     Map { id: bodyImg; source: root.shownView !== 0 && root.terrain > 0 ? "../images/" + root.shownBody + ".jpg" : "" }
-    Map { id: moonImg; source: root.s ? "../images/" + root.s.planet + "-moons.jpg" : "" }
+    Map { id: shapeImg; source: root.shownView !== 0 && Eph.shaped(root.shownBody) ? "../images/" + root.shownBody + "-shape.png" : ""; mipmap: false }
+    Map { id: moonImg; source: root.s && root.s.names.length ? "../images/" + root.s.planet + "-moons.jpg" : "" }
     Map { id: extraImg; source: root.s && root.s.look.extra ? "../images/" + root.s.look.extra : ""; mipmap: !(root.s && root.s.look.rings) }
     Map { id: starImg; source: "../images/stars.png"; mipmap: false; smooth: false }
 
@@ -173,7 +176,7 @@ Item {
         property var extraTex: extraImg
         property var moonTex: moonImg
         property var starTex: starImg
-        property var heightTex: heightMap
+        property var heightTex: root.shownView === 0 ? heightMap : shapeImg
         property var groundTex: groundMap
         readonly property var starM: c ? Eph.starFrame(c.planet) : [zero, zero, zero]
 
@@ -216,12 +219,12 @@ Item {
     Text {
         id: caption
         anchors { top: parent.top; right: parent.right; margins: root.height / 24 }
-        visible: root.shown !== null
+        visible: root.shown !== null || root.missing
         color: "#a0a0a0"
         style: Text.Outline
         horizontalAlignment: Text.AlignRight
         font.pixelSize: Math.max(12, root.height / 60)
-        text: root.shown ? root.shown.event.title + "\n" + (root.shown.replay ? "Time lapse: " : "Now: ")
+        text: root.missing ? "Maps for " + Eph.label(root.shownBody) + " are missing.\nRun get_maps.sh and install again." : root.shown ? root.shown.event.title + "\n" + (root.shown.replay ? "Time lapse: " : "Now: ")
                            + new Date(root.shown.time).toLocaleString(Qt.locale("en_GB"), "d MMM yyyy, hh:mm") : ""
     }
 

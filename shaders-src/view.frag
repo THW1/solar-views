@@ -16,6 +16,8 @@
 // Invariants:  Uniform names equal the QML properties in ui/SolarView.qml. Lengths are planet radii
 //              except bodyPos (radii of the viewed body) and terrain (metres).
 //              Moon maps: centre = planet-facing side, east to the right.
+//              Phobos and the comet are distance fields of measured shapes, not spheres with bumps: the comet's
+//              lobes overhang its neck, which no height map can hold.
 // Related:     shaders-src/terrain.glsl, bake.frag, ground.frag; package/contents/code/ephemeris.mjs::scene
 //              supplies the geometry, its PLANETS table the looks (shine, haze, rings, extra).
 // Limitations: Io's vents all erupt at once and all the time; in reality most rest for years.
@@ -31,7 +33,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 camUp;         // w = aspect ratio
     vec4 camFwd;        // w = pixel height of the target
     vec4 sun;           // w = angular radius
-    vec4 planetPos;     // w = polar flattening
+    vec4 planetPos;     // w = polar flattening, -1 = there is no globe (comet)
     vec4 planetInfo;    // x spin (rad), y 1 = gas planet, z Sun visibility, w eclipse (1 = none)
     vec4 ringInfo;      // x inner, y outer radius (0 = no rings), z 1 = extraTex holds night lights, w glow of the ground in an eclipse
     vec4 haze;          // rim of a thin atmosphere: colour, w height (0 = none)
@@ -51,7 +53,7 @@ layout(binding = 2) uniform sampler2D bodyTex;
 layout(binding = 3) uniform sampler2D extraTex;     // ring profile or night lights, see PLANETS in ephemeris.mjs
 layout(binding = 4) uniform sampler2D moonTex;
 layout(binding = 5) uniform sampler2D starTex;
-layout(binding = 6) uniform sampler2D heightTex;
+layout(binding = 6) uniform sampler2D heightTex;    // seen from outside: 3D shape of the body, if it has one
 layout(binding = 7) uniform sampler2D groundTex;
 
 const float PI = 3.14159265;
@@ -105,7 +107,7 @@ vec4 ringAt(float r, float width) {                  // width: radial extent cov
 // Sunlight reaching a planet-centred point: planet shadow, optional ring shadow
 float lightAt(vec3 p, bool self) {
     float s = 1.0;
-    if (!self) {
+    if (!self && planetPos.w >= 0.0) {
         float b = dot(p, sun.xyz);
         if (b < 0.0) { vec3 q = p - b*sun.xyz; q.z /= 1.0 - 0.7*planetPos.w; s = smoothstep(-1.0, 1.0, (length(q) - 1.0)/max(-b*sun.w, 0.002)); }
     }
@@ -124,6 +126,7 @@ float moonShadow(vec3 p, vec4 m) {                   // p, m relative to the cam
 
 // Returns premultiplied colour; t = distance
 vec4 planet(vec3 rd, out float t) {
+    t = 0.0; if (planetPos.w < 0.0) return vec4(0.0);
     float k = 1.0/(1.0 - planetPos.w);
     vec3 o = -planetPos.xyz*vec3(1.0, 1.0, k), d = rd*vec3(1.0, 1.0, k);
     float dl = length(d); d /= dl;
@@ -281,6 +284,73 @@ vec4 bodyGlobe(vec3 rd, float shineLevel) {
     return mix(halo, vec4(col, 1.0), cov);
 }
 
+// ---------- bodies that are no globes ----------
+bool shaped() { return terrain() == 17 || terrain() == 18; }
+// CTX: Distance to the surface at b (body axes, body radii), from slices of a cube of 2.6 radii, 128 x 128 x 128.
+// Depends: tools/make_textures.py::shape
+// Invariant: high and low byte are filtered separately, which is exact because filtering is linear.
+float slice(float k, vec2 c) {
+    vec2 v = textureLod(heightTex, (vec2(mod(k, 12.0), floor(k/12.0))*128.0 + c + 0.5)/vec2(1536.0, 1408.0), 0.0).rg;
+    return (v.r*65280.0 + v.g*255.0)/65535.0*0.5 - 0.25;
+}
+float shapeAt(vec3 b) {
+    vec3 q = (b/1.3*0.5 + 0.5)*128.0 - 0.5, c = clamp(q, 0.0, 127.0); float k = floor(c.z);
+    return mix(slice(k, c.xy), slice(min(k + 1.0, 127.0), c.xy), c.z - k) + length(q - c)*2.6/128.0;
+}
+vec3 toBody(vec3 v) { return vec3(dot(v, axX.xyz), dot(v, axY.xyz), dot(v, axZ.xyz)); }
+// t = distance of the surface, far away where the ray misses
+vec4 shapeGlobe(vec3 rd, float shineLevel, out float t) {
+    t = 1e6;
+    vec3 o = -toBody(bodyPos.xyz), d = toBody(rd), s = toBody(sun.xyz);
+    float m = -dot(o, d), h = 1.69 - dot(o, o) + m*m; if (h < 0.0 || m < 0.0) return vec4(0.0);
+    float a = max(m - sqrt(h), 0.0), b = m + sqrt(h), near = 1e6, at = a, x;
+    for (int i = 0; i < 120 && a < b; i++) {
+        x = shapeAt(o + d*a); float r = x/(pix*a);
+        if (r < near) { near = r; at = a; }
+        if (r < 0.25) break;
+        a += max(x*0.9, 0.3*pix*a);
+    }
+    float cov = 1.0 - smoothstep(0.25, 1.0, near); if (cov <= 0.0) return vec4(0.0);
+    t = at; vec3 p = o + d*at; const vec2 e = vec2(0.016, 0.0);
+    vec3 g = vec3(shapeAt(p + e.xyy) - shapeAt(p - e.xyy), shapeAt(p + e.yxy) - shapeAt(p - e.yxy), shapeAt(p + e.yyx) - shapeAt(p - e.yyx));
+    vec3 n = normalize(g), u = normalize(p), k = vec3(0.0); float foot = pix*at/max(dot(n, -d), 0.25), f = 34.0, amp = 0.13, tone = 0.0;
+    for (int i = 0; i < 6; i++) {                    // relief below the resolution of the model
+        float w = 1.0 - smoothstep(0.15, 0.5, foot*f); if (w <= 0.0) break;
+        vec3 q = p*f + float(i)*7.0; float n0 = noise3(q);
+        k += amp*w*(vec3(noise3(q + vec3(0.35,0,0)), noise3(q + vec3(0,0.35,0)), noise3(q + vec3(0,0,0.35))) - n0)/0.35;
+        tone += amp*w*(n0 - 0.5); f *= 2.1; amp *= 0.86;
+    }
+    vec3 nn = normalize(n - (k - n*dot(k, n))*1.4);
+    vec2 uv = vec2(atan(u.y, u.x)/(2.0*PI) + 0.5, 0.5 - asin(clamp(u.z, -1.0, 1.0))/PI);
+    vec3 c = lin(textureLod(bodyTex, uv, log2(max(foot*float(textureSize(bodyTex, 0).x)/(2.0*PI), 1.0))).rgb)*(1.0 + tone)*(terrain() == 17 ? 1.5 : 1.25);
+    float sh = smoothstep(-0.02, 0.06, dot(n, s));
+    if (sh > 0.0) for (float q = 0.03, i = 0.0; i < 28.0 && q < 2.4; i++) {
+        float y = shapeAt(p + n*0.012 + s*q); sh = min(sh, sat(0.5 + 22.0*y/q)); if (sh <= 0.0) break;
+        q += clamp(y, 0.025, 0.24);
+    }
+    float l = pow(sat(dot(nn, s)), 0.8)*sh;
+    l *= lightAt((bodyPos.xyz + axX.xyz*p.x + axY.xyz*p.y + axZ.xyz*p.z)*axZ.w - planetPos.xyz, false);
+    float gas = terrain() == 18 ? 0.018*live0.x : 0.0;                                       // glowing gas brightens the night side
+    vec3 pl = planetPos.w < 0.0 ? vec3(0.0) : toBody(normalize(planetPos.xyz));
+    return vec4(c*(1.35*l + shine.rgb*shineLevel*sat(dot(nn, pl)) + gas*(0.6 + 0.4*dot(nn, s)) + 0.004), 1.0)*cov;
+}
+// Gas and dust of an active comet: a glow around the nucleus, longer away from the Sun, and jets from the sunlit side
+vec3 coma(vec3 rd, float tMax) {
+    vec3 P = bodyPos.xyz; float t = clamp(dot(P, rd), 0.0, tMax); vec3 q = rd*t - P;
+    float away = sat(-dot(normalize(q), sun.xyz)), r = length(q);
+    float sum = (0.007 + 0.010*away*away)/(r*r + 0.25)*(tMax < 1e5 ? 0.35 : 1.0);
+    for (int i = 0; i < 22; i++) {
+        float z = 1.0 - 2.0*(float(i) + 0.5)/22.0, a = 2.39996*float(i) + 0.7, w = sqrt(1.0 - z*z);
+        vec3 D = axX.xyz*w*cos(a) + axY.xyz*w*sin(a) + axZ.xyz*z; float lit = smoothstep(-0.10, 0.45, dot(D, sun.xyz)); if (lit <= 0.0) continue;
+        vec3 B = P + 0.30*D; float c = dot(rd, D), d = -dot(rd, B), e = -dot(D, B);
+        float s = max((e - c*d)/max(1.0 - c*c, 0.02), 0.0); t = dot(rd, B + s*D);
+        if (t <= 0.0 || t > tMax) continue;
+        w = 0.030 + 0.085*s; float x = length(rd*t - B - s*D)/w;
+        sum += lit*0.0048*(0.25 + 1.5*h1(ivec3(i, 9, 4)))/w*exp(-x*x - s/1.1);
+    }
+    return vec3(0.92,0.95,1.0)*sum*live0.x*(1.0 + 1.2*pow(sat(dot(rd, sun.xyz)), 6.0));
+}
+
 // ---------- living worlds: plumes, geysers, dust devils ----------
 // Sunlight at a point p above the viewed body (from its centre, in its radii): not in its own shadow, not in the planet's
 float aboveShadow(vec3 p) { float b = dot(p, sun.xyz); return b > 0.0 ? 1.0 : smoothstep(0.99, 1.01, length(p - b*sun.xyz)); }
@@ -420,6 +490,7 @@ vec3 surface(vec3 rd, float starLevel, float shineLevel) {
         }
         if (terrain() == 1) { vec4 p = ioPlumes(rd); c = c*(1.0 - p.a) + p.rgb; }
         c += sunGlow(rd)*glare;
+        if (terrain() == 18) c += vec3(0.85,0.93,1.0)*0.006*live0.x*(1.0 + 3.0*pow(sat(dot(rd, sun.xyz)), 3.0));      // inside the comet's gas
         if (titan) c = c*(bodyInfo.w > 0.5 ? 0.30 : 0.0) + haze;    // real haze is opaque; thinned only in day rhythm
         return c;
     }
@@ -468,7 +539,10 @@ void main() {
     if (bodyPos.w < 0.5) c = surface(rd, starLevel, shineLevel);
     else {
         c = sky(rd, starLevel);
-        if (terrain() > 0) { vec4 g = bodyGlobe(rd, shineLevel); c = g.rgb + (1.0 - g.a)*c; }
+        if (shaped()) {
+            float t; vec4 g = shapeGlobe(rd, shineLevel, t); c = g.rgb + (1.0 - g.a)*c;
+            if (terrain() == 18) c += coma(rd, t);
+        } else if (terrain() > 0) { vec4 g = bodyGlobe(rd, shineLevel); c = g.rgb + (1.0 - g.a)*c; }
         if (terrain() == 1) { vec4 p = ioPlumes(rd); c = c*(1.0 - p.a) + p.rgb; }
         if (terrain() == 6) c += geysers(rd);
         c += sunGlow(rd)*planetInfo.z;

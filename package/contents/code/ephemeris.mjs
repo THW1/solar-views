@@ -10,6 +10,9 @@
 //              Planet positions use JPL's approximate elements (~0.1 deg is plenty here).
 //              Pluto and Charon are each entered twice, as planet and as moon: whoever you are not
 //              standing on plays the planet. That covers a double planet without any special case.
+//              Mercury's clock in day rhythm is the mean Sun: near perihelion the real one runs backwards for
+//              a week, and "the time when it stands at 14 h" would have three answers.
+//              The comet's day rhythm plays around its perihelion; most of its year it is just a dark rock.
 // Constraints: Runs inside kscreenlocker too: pure JS, no network, no plugins.
 // Invariants:  World frame = planet equator of J2000 (x = node on ICRF equator, z = the pole about
 //              which the planet turns eastward; for Uranus that is the IAU south pole);
@@ -36,6 +39,16 @@ const J2000 = Date.UTC(2000, 0, 1, 12);
 // Looks: shine = colour of planetshine; haze = colour and height (radii) of a visible atmosphere rim;
 // rings = inner, outer radius; extra = ring profile or night lights; gas = cloud detail instead of rock
 export const PLANETS = {
+    mercury: { r: 2439.4, flat: 0, gm: 22031.87, pole: [281.010, 61.416], w: [329.599, 6.1385108], shine: [1, 1, 1], fov: [46], terrain: 15, meanSun: true,
+        el: [[0.38709927, 0.20563593, 7.00497902, 252.2503235, 77.45779628, 48.33076593],
+             [0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081]] },
+    // Orbit fitted to JPL Horizons 2025-2060
+    ceres: { r: 469.7, flat: 0.075, gm: 62.63, pole: [291.418, 66.764], w: [170.65, 952.1532], shine: [1, 1, 1], fov: [46], terrain: 16,
+        el: [[2.76630144, 0.0800684, 10.58727211, 161.18809849, 152.29349363, 80.64427557],
+             [0.00288199, -0.00580339, 0.00388895, 7818.52836754, 2.98968608, -1.64134219]] },
+    // r is the largest radius; flat -1 = not a globe: view.frag draws only its shape. alt = height of the orbit view (radii).
+    // The rotation is the one Rosetta measured in 2014; it changes with every perihelion, so the phase is arbitrary.
+    "67p": { r: 2.65, flat: -1, gm: 6.662e-7, pole: [69.54, 64.11], w: [114.69, 696.544], shine: [1, 1, 1], fov: [50], terrain: 18, alt: 1.7, comet: true },
     earth: { r: 6378.1, flat: 0.00335, gm: 398600.4, pole: [0, 90], w: [190.147, 360.9856235],
         shine: [0.72, 0.86, 1.0], haze: [0.35, 0.60, 1.0, 0.010], extra: "earth-night.jpg", eclipseGlow: 1,
         el: [[1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0],
@@ -66,11 +79,27 @@ export const PLANETS = {
 };
 PLANETS.charon = Object.assign({}, PLANETS.pluto, { r: 606, gm: 106.1, w: [124.173, 56.3625271], shine: [0.95, 0.95, 1.0], haze: undefined });
 
+// Orbit of comet 67P from JPL Horizons: day since J2000, e, perihelion distance (AU), inclination, node,
+// argument and day of perihelion. Jupiter shifts it a little on every round, hence one row every 1177 days.
+const COMET = [
+    [9496.5, 0.6496988, 1.2116176, 3.86725, 36.3045, 22.2257, 10325.856], [10673.5, 0.6494791, 1.2141405, 3.86572, 36.2705, 22.3130, 10326.237],
+    [11850.5, 0.6371218, 1.2761114, 3.69412, 36.0638, 23.4340, 12724.601], [13027.5, 0.6366911, 1.2799930, 3.69152, 36.0012, 23.3545, 12724.413],
+    [14204.5, 0.6357664, 1.2847520, 3.68569, 35.9827, 23.4397, 15143.555], [15381.5, 0.6352361, 1.2874915, 3.68461, 35.9671, 23.3902, 15143.755],
+    [16558.5, 0.6347747, 1.2891731, 3.67783, 35.9613, 23.4115, 17565.406], [17735.5, 0.6355180, 1.2858798, 3.67658, 35.9403, 23.4702, 17564.909],
+    [18912.5, 0.6345273, 1.2902143, 3.67290, 35.9389, 23.5020, 19986.555], [20089.5, 0.6346300, 1.2909347, 3.67255, 35.9346, 23.4465, 19986.208],
+    [21266.5, 0.6355181, 1.2861146, 3.67594, 35.9342, 23.3722, 22408.019]
+].map(([epoch, e, q, i, node, arg, peri]) => {
+    const a = q/(1 - e), n = 0.9856076686/Math.pow(a, 1.5);
+    return { epoch, peri, el: [[a, e, i, node + arg - n*peri, node + arg, node], [0, 0, 0, n*36525, 0, 0]] };
+});
+const nearest = (rows, key, d) => rows.reduce((b, r) => Math.abs(r[key] - d) < Math.abs(b[key] - d) ? r : b);
+PLANETS["67p"].el = COMET[0].el;            // for the length of the year; positions use the nearest row
+
 // fov: vertical field of view (deg) for [surface, hover]; terrain: index used by the shaders;
-// lat: latitude of the landing site (rad). Order within a planet = rows of its moon atlas.
+// lat: latitude of the landing site (rad); shape: not a globe, view.frag draws it from <name>-shape.png. Order within a planet = rows of its moon atlas.
 export const MOONS = {
     moon:      { planet: "earth", r: 1737.4, gm: 4902.8, fov: [28, 8], terrain: 9 },
-    phobos:    { planet: "mars", r: 11.1 },
+    phobos:    { planet: "mars", r: 11.1, gm: 7.1e-4, fov: [66, 64], terrain: 17, alt: 1.4, shape: true },
     deimos:    { planet: "mars", r: 6.2 },
     io:        { planet: "jupiter", r: 1821.6, gm: 5959.9, fov: [48, 33], terrain: 1 },
     europa:    { planet: "jupiter", r: 1560.8, gm: 3202.7, fov: [36, 22], terrain: 2 },
@@ -99,22 +128,27 @@ const locked = deg => ({ a: 19595.8, l0: deg*RAD, n: 56.3625271*RAD, lib: [], ec
 const ORBITS = Object.assign({ charon: locked(304.173), pluto: locked(124.173) }, ELEMENTS);
 
 export const SURFACE = 0, ORBIT = 1, HOVER = 2;
-const ORBIT_ALT = 0.3, ORBIT_INC = 28 * RAD, ORBIT_FOV = 50;
+const ORBIT_INC = 28 * RAD, ORBIT_FOV = 50;
 
-const LANDINGS = ["moon", "mars", "io", "europa", "ganymede", "callisto", "mimas", "enceladus", "titan", "iapetus",
-    "miranda", "triton", "pluto", "charon"];
+const LANDINGS = ["mercury", "moon", "mars", "phobos", "ceres", "io", "europa", "ganymede", "callisto", "mimas", "enceladus", "titan", "iapetus",
+    "miranda", "triton", "pluto", "charon", "67p"];
 
 /** Bodies that can be chosen for a viewpoint; the gas giants have no surface to stand on. */
 export function bodiesFor(view) {
     if (view === SURFACE) return LANDINGS;
-    const moons = LANDINGS.filter(k => k !== "mars");
-    return view === HOVER ? moons : ["earth", "mars", "jupiter", "saturn", "uranus", "neptune", ...moons];
+    const moons = LANDINGS.filter(k => MOONS[k]);
+    return view === HOVER ? moons : ["mercury", "earth", "mars", "ceres", "jupiter", "saturn", "uranus", "neptune", ...moons, "67p"];
 }
+/** Name for people */
+export const label = name => name === "67p" ? "Comet 67P" : name[0].toUpperCase() + name.slice(1);
 const bodyOf = name => MOONS[name] ?? PLANETS[name];
 const planetOf = name => MOONS[name]?.planet ?? name;
 
+/** True where the body is drawn from a 3D shape instead of as a globe. */
+export const shaped = name => !!MOONS[name]?.shape || !!PLANETS[name]?.comet;
 /** Terrain index, 0 where the viewed body is drawn as the planet itself. */
-export const terrainOf = (name, view) => view === ORBIT && !MOONS[name] ? 0 : bodyOf(name)?.terrain ?? 0;
+export const terrainOf = (name, view) => view === ORBIT && !MOONS[name] && !shaped(name) ? 0 : bodyOf(name)?.terrain ?? 0;
+const altOf = name => bodyOf(name).alt ?? 0.3;
 export const radiusOf = name => bodyOf(name)?.r ?? 0;
 
 const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
@@ -136,10 +170,10 @@ export function starFrame(planet) {
     return [x, cross(z, x), z];
 }
 
-/** Unit vector planet -> Sun in the world frame. */
-export function sunDirection(planet, d) {
-    const T = d / 36525, p = PLANETS[planet];
-    const [a, e, I, L, wp, Om] = p.el[0].map((v, i) => v + p.el[1][i] * T);
+/** Vector planet -> Sun in the world frame, in AU. mean = for a circular orbit (mean Sun). */
+function sunVector(planet, d, mean) {
+    const T = d / 36525, p = PLANETS[planet], el = p.comet ? nearest(COMET, "epoch", d).el : p.el;
+    const [a, ecc, I, L, wp, Om] = el[0].map((v, i) => v + el[1][i] * T), e = mean ? 0 : ecc;
     const M = wrap(L - wp, 360) * RAD, w = (wp - Om) * RAD, i = I * RAD, O = Om * RAD;
     let E = M;
     for (let k = 0; k < 6; k++) E -= (E - e*Math.sin(E) - M) / (1 - e*Math.cos(E));
@@ -148,8 +182,10 @@ export function sunDirection(planet, d) {
     const ecl = [P*Math.cos(O) - Q*Math.sin(O)*Math.cos(i), P*Math.sin(O) + Q*Math.cos(O)*Math.cos(i), Q*Math.sin(i)];
     const c = Math.cos(23.4392911*RAD), s = Math.sin(23.4392911*RAD);
     const eq = [ecl[0], c*ecl[1] - s*ecl[2], s*ecl[1] + c*ecl[2]];
-    return unit(starFrame(planet).map(r => -dot(r, eq)));
+    return starFrame(planet).map(r => -dot(r, eq));
 }
+/** Unit vector planet -> Sun in the world frame. */
+export const sunDirection = (planet, d) => unit(sunVector(planet, d));
 
 const series = (terms, d) => terms.reduce((s, [A, ph, w]) =>
     [s[0] + A*Math.cos(ph + w*d), s[1] + A*Math.sin(ph + w*d)], [0, 0]);
@@ -189,7 +225,7 @@ function bodyState(name, d) {
 
 /** Local solar hour (0-24) at an east longitude (rad) on a body. */
 function solarHour(name, lon, d) {
-    const ax = bodyState(name, d).axes, s = sunDirection(planetOf(name), d);
+    const ax = bodyState(name, d).axes, s = sunVector(planetOf(name), d, PLANETS[planetOf(name)].meanSun);
     const h = 12 + (lon - Math.atan2(dot(s, ax[1]), dot(s, ax[0]))) * 12 / Math.PI;
     return ((h % 24) + 24) % 24;
 }
@@ -203,7 +239,7 @@ export function solarDay(name) {
 const siteLat = name => bodyOf(name).lat ?? 0.10;
 const siteLon = opt => {
     if (opt.view !== SURFACE) return Math.PI;      // hover: "noon" = Sun behind the camera, planet full
-    if (!MOONS[opt.body]) return 0;                // Mars: nothing hangs in the sky, any longitude will do
+    if (!MOONS[opt.body]) return 0;                // planets: nothing hangs in the sky. On Mercury noon at 0 deg falls on perihelion
     const half = Math.tan(MOONS[opt.body].fov[0] * RAD / 2);
     const elev = Math.atan(0.42*half) + Math.atan(0.22*half);
     return (opt.west ? 1 : -1) * (Math.PI/2 - elev);
@@ -236,7 +272,7 @@ export function simulatedDays(date, opt) {
     const own = MOONS[opt.body] || opt.view !== ORBIT, P = own ? solarDay(opt.body) : 1;
     const daily = 31*opt.cyclesPerDay*P > MAX_AHEAD;
     const start = Date.UTC(date.getFullYear(), date.getMonth(), daily ? date.getDate() : 1);
-    const d0 = daysSinceJ2000(start), c = (localDays(date) - start/DAY) * opt.cyclesPerDay;
+    const d0 = PLANETS[opt.body]?.comet ? nearest(COMET, "peri", daysSinceJ2000(start)).peri : daysSinceJ2000(start), c = (localDays(date) - start/DAY) * opt.cyclesPerDay;
     if (!own) return d0 + c;           // orbit around a planet: camera orbit is locked instead
     const lon = siteLon(opt), hour = 24 * (c - Math.floor(c));
     let d = d0 - solarHour(opt.body, lon, d0)/24*P + c*P;
@@ -279,7 +315,7 @@ const LIFE = 1100;                            // seconds, dust devil
 
 /**
  * What moves on the viewed body: three groups of four numbers, and in rate the fastest motion (rad/s of simulated time).
- * Io: flights of plume particles since J2000. Enceladus: strength of the geysers. Mars, surface: dust devils
+ * Io: flights of plume particles since J2000. Enceladus, comet: strength of the geysers. Mars, surface: dust devils
  * { east, north (m from the observer), radius (m), strength }.
  */
 // CTX: Three chains of dust devils, each a new one every LIFE seconds; whether it exists depends on the hour.
@@ -293,6 +329,7 @@ export function alive(opt, d, state, noon) {
         const { a, ecc } = ORBITS.enceladus;
         live[0] = [1 + 0.6*Math.max(-1, Math.min(1, (len(state.pos)/a - 1)/ecc[0][0])), 0, 0, 0];
     }
+    if (opt.body === "67p") live[0] = [Math.min(1, Math.pow(1.4/len(sunVector("67p", d)), 4)), 0, 0, 0];     // gas and dust: strong only near the Sun
     if (opt.body === "mars" && opt.view === SURFACE) for (let i = 0; i < 3; i++) {
         const x = d*86400/LIFE + i/3, n = Math.floor(x), u = x - n, r = k => chance(n*3 + i, k);
         const hour = 12 + noon, likely = Math.exp(-Math.pow((hour - 13.3)/2.2, 2));       // most of them around 13 h
@@ -318,7 +355,7 @@ export function scene(date, opt, aspect) {
     const isMoon = !!MOONS[opt.body], pName = planetOf(opt.body);
     const planet = PLANETS[pName], body = bodyOf(opt.body);
     const sun = sunDirection(pName, d);
-    const st = isMoon || opt.view === SURFACE ? bodyState(opt.body, d) : { pos: [0, 0, 0], axes: [[1,0,0],[0,1,0],[0,0,1]] };
+    const st = isMoon || shaped(opt.body) || opt.view === SURFACE ? bodyState(opt.body, d) : { pos: [0, 0, 0], axes: [[1,0,0],[0,1,0],[0,0,1]] };
     const [X, Y, Z] = st.axes, R = body.r;
     let cam, offset, local = [X, Y, Z], elev = 1, rate;       // rate: fastest image motion, rad/s
 
@@ -333,7 +370,7 @@ export function scene(date, opt, aspect) {
         elev = dot(sun, up);
         rate = TAU / (solarDay(opt.body) * 86400);
     } else if (opt.view === ORBIT) {
-        const r = R*(1 + ORBIT_ALT), T = TAU*Math.sqrt(r*r*r/body.gm);
+        const alt = altOf(opt.body), r = R*(1 + alt), T = TAU*Math.sqrt(r*r*r/body.gm);
         // Orbit plane: tilted, containing the point closest to the subsolar one at angle 0
         const s0 = unit(add(sun, Z, -dot(sun, Z))), e0 = cross(Z, s0);
         const n = add(mul(Z, Math.cos(ORBIT_INC)), s0, -Math.sin(ORBIT_INC));
@@ -341,15 +378,15 @@ export function scene(date, opt, aspect) {
         const th = opt.dayRhythm ? ((localDays(date)*opt.cyclesPerDay) % 1 - 0.5)*TAU
                                  : ((date.getTime()/1000 / T) % 1)*TAU;
         const up = add(mul(p0, Math.cos(th)), e0, Math.sin(th)), along = cross(n, up);
-        const dip = Math.acos(1/(1 + ORBIT_ALT)), tanV = Math.tan(ORBIT_FOV*RAD/2);
+        const dip = Math.acos(1/(1 + alt)), tanV = Math.tan(ORBIT_FOV*RAD/2);
         cam = camera(add(mul(along, Math.cos(dip)), up, -Math.sin(dip)), up, tanV, 0, 0.30);
         offset = mul(up, r);
-        rate = (opt.dayRhythm ? TAU*opt.cyclesPerDay/86400 : TAU/T) / ORBIT_ALT;
+        rate = (opt.dayRhythm ? TAU*opt.cyclesPerDay/86400 : TAU/T) / alt;
     } else {
         const tanV = Math.tan(body.fov[1]*RAD/2), up = unit(add(mul(Z, body.southUp ? -1 : 1), Y, 0.22));
         cam = camera(unit(mul(st.pos, -1)), up, tanV, 0.24*aspect, 0.14);     // follow the planet, not its mean place
         const toMoon = unit(add(add(cam.fwd, cam.right, -0.52*aspect*tanV), cam.up, -0.42*tanV));
-        offset = mul(toMoon, -R / Math.sin(0.27*body.fov[1]*RAD));
+        offset = mul(toMoon, -R*(shaped(opt.body) ? 1.22 : 1) / Math.sin(0.27*body.fov[1]*RAD));
         rate = TAU / (solarDay(opt.body) * 86400);
     }
     if (opt.dayRhythm && opt.view !== ORBIT) rate = TAU*opt.cyclesPerDay/86400;
@@ -364,7 +401,7 @@ export function scene(date, opt, aspect) {
     // Map width that matches the planet's size on screen (share of the image height)
     const planetSize = 2*planet.r/len(camPos) / (2*cam.tanV);
 
-    const sunRad = 696000 / (planet.el[0][0]*AU), toPlanet = mul(camPos, -1);
+    const sunRad = 696000 / (len(sunVector(pName, d))*AU), toPlanet = mul(camPos, -1);
     let sunVis = isMoon ? sunVisible(sun, toPlanet, planet.r*(1 - planet.flat/2), sunRad) : 1;
     // How much Sun the viewed body gets: at the landing site, or at its centre when seen from outside
     const eclipse = !isMoon ? 1 : opt.view === SURFACE ? sunVis : sunVisible(sun, mul(st.pos, -1), planet.r*(1 - planet.flat/2), sunRad);

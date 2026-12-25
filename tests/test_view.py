@@ -118,17 +118,33 @@ print("sky events ok:", len(seen), "scenes")
 
 # 3. The landscape is there right after start, whatever came before
 noon = dt.datetime(2026, 12, 24, 14).timestamp()*1000
-for body in ["io", "mimas", "europa", "mars", "triton"]:
+for body in ["io", "mimas", "europa", "mars", "triton", "mercury", "ceres", "phobos"]:
     v, r = make(body=body, view=0, fixedTime=noon); wait(lambda: r.property("ready")); v.grabWindow()
     lum = luminance(v); rows = 34
     ground = [l for i, l in enumerate(lum) if i % rows > rows*0.8]
     assert sum(ground)/len(ground) > 60, (body, sum(ground)/len(ground))
     v.close()
 print("landscape ok")
+# 3b. Shapes: Phobos and the comet fill the middle of the picture, with stars or gas around them, in one piece
+for body, view in [("phobos", 2), ("phobos", 1), ("67p", 1)]:
+    v, r = make(body=body, view=view, fixedTime=dt.datetime(2026, 12, 25, 9).timestamp()*1000); wait(lambda: r.property("ready")); v.grabWindow()
+    lum = luminance(v); bright = sum(l > 40 for l in lum)/len(lum); assert 0.05 < bright < 0.75, (body, view, bright); assert not r.property("missing")
+    v.close()
+print("shapes ok")
+# 3c. A file that is not there leads to a message, not to a black screen
+import shutil, tempfile
+with tempfile.TemporaryDirectory() as d:
+    shutil.copytree(qml.parent.parent, d + "/contents"); (pathlib.Path(d) / "contents/images/ceres.jpg").unlink()
+    v = QQuickView(); v.setResizeMode(QQuickView.SizeRootObjectToView); v.resize(480, 270); v.setInitialProperties(dict(body="ceres", view=1))
+    v.setSource(QUrl.fromLocalFile(d + "/contents/ui/SolarView.qml")); v.show(); r = v.rootObject()
+    wait(lambda: r.property("ready") and r.childItems()[-1].opacity() == 0); note = r.childItems()[-2]
+    assert note.isVisible() and "Ceres" in note.property("text"), note.property("text"); v.close()
+messages[:] = [m for m in messages if "ceres.jpg" not in m]
+print("missing map ok")
 # 4. No mountain may reach the rows left out of the ground map
 import itertools
 from PySide6.QtGui import QImage
-for (w, h), body, west in itertools.product([(960, 270), (480, 300), (300, 480)], ["moon", "mars", "io", "europa", "ganymede", "callisto", "titan", "enceladus", "mimas", "iapetus", "miranda", "triton", "pluto", "charon"], [True, False]):
+for (w, h), body, west in itertools.product([(960, 270), (480, 300), (300, 480)], ["mercury", "ceres", "phobos", "67p", "moon", "mars", "io", "europa", "ganymede", "callisto", "titan", "enceladus", "mimas", "iapetus", "miranda", "triton", "pluto", "charon"], [True, False]):
     pics = []
     for part in [1.0, 0.62]:
         v = QQuickView(); v.setResizeMode(QQuickView.SizeRootObjectToView); v.resize(w, h)

@@ -52,6 +52,13 @@ vec3 terrainAlbedo(int T, vec2 p, vec3 n, float h) {
         return mix(vec3(0.52,0.45,0.40), k, 0.2 + 0.8*flatness);
     }
     if (T == 14) return mix(vec3(0.30,0.29,0.29), vec3(0.54,0.53,0.52), 0.7*a + 0.4*(1.0 - flatness));
+    if (T == 15) return mix(vec3(0.24,0.215,0.19), vec3(0.45,0.42,0.38), 0.7*a + 0.45*(1.0 - flatness));
+    if (T == 16) {                                   // dark clay, white salt where brine came up
+        vec3 k = mix(vec3(0.20,0.20,0.20), vec3(0.35,0.345,0.34), 0.7*a + 0.4*(1.0 - flatness));
+        return mix(k, vec3(0.86,0.87,0.88), 0.9*smoothstep(0.66, 0.74, c)*smoothstep(0.42, 0.56, b)*flatness);
+    }
+    if (T == 17) return mix(vec3(0.17,0.145,0.125), vec3(0.31,0.275,0.24), 0.6*a + 0.4*b);
+    if (T == 18) return mix(mix(vec3(0.17,0.16,0.15), vec3(0.32,0.30,0.28), 0.5*b + 0.6*flatness - 0.2*a), vec3(0.62,0.68,0.74), 0.7*smoothstep(0.70, 0.76, fbm(p/60.0 + 3.0, 3) + 0.5));   // patches of ice
     if (T == 8) return mix(vec3(0.10,0.075,0.055), vec3(0.62,0.58,0.52), smoothstep(0.42, 0.56, c + 0.25*n.y));
     return mix(vec3(0.34,0.33,0.32), vec3(0.58,0.57,0.56), a);
 }

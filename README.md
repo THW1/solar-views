@@ -1,7 +1,7 @@
-# Solar Views 0.6
+# Solar Views 0.7
 
-Plasma 6 wallpaper that also serves as lock screen ("screensaver"): views from the Moon, Mars and the moons of the
-outer planets, in real time or following your day.
+Plasma 6 wallpaper that also serves as lock screen ("screensaver"): views from Mercury, the Moon, Mars and
+Phobos, Ceres, the moons of the outer planets and a comet, in real time or following your day.
 
 ![Blue sunset on Mars](examples/mars-sunset.jpg)
 
@@ -11,9 +11,9 @@ Sister project: [Star Views](https://github.com/THW1/star-views), the night sky 
 
 ## Install
 
-    sudo dnf install git python3-numpy python3-pillow
+    sudo dnf install git python3-numpy python3-scipy python3-pillow
     git clone https://github.com/THW1/solar-views && cd solar-views
-    ./get_maps.sh                                      # once: downloads the maps and the star catalogue
+    ./get_maps.sh                                      # downloads maps, 3D shapes and stars; again after 0.7
     kpackagetool6 -t Plasma/Wallpaper -i package       # update: -u instead of -i
 
 - **Background:** right-click the desktop > Desktop and Wallpaper > Wallpaper type "Solar Views"
@@ -32,8 +32,8 @@ keeps the result, so later starts are faster.
 |---|---|
 | Time | *Realistic*: real positions, now. *Day rhythm*: one local solar day = 24 h, noon at your noon |
 | Local days per Earth day | Day rhythm only: 1-24 cycles per day |
-| Viewpoint | Surface, low orbit (0.3 radii up), hovering at a moon |
-| Body | Moon, Mars (not hovering), Io, Europa, Ganymede, Callisto, Mimas, Enceladus, Titan, Iapetus, Miranda, Triton, Pluto, Charon; in orbit also Earth, Jupiter, Saturn, Uranus, Neptune; or a tour |
+| Viewpoint | Surface, low orbit (0.3 radii up; higher at Phobos and the comet), hovering at a moon |
+| Body | Mercury, Ceres, Mars, Comet 67P (not hovering), Moon, Phobos, Io, Europa, Ganymede, Callisto, Mimas, Enceladus, Titan, Iapetus, Miranda, Triton, Pluto, Charon; in orbit also Earth, Jupiter, Saturn, Uranus, Neptune; or a tour |
 | Look west / east | Surface view: planet and Sun at sunset or at sunrise |
 | Sky events | *When they happen*: the view switches to an event while it lasts, in real time. *Also replay*: in addition, one of the coming events every so many minutes as a time lapse of 90 seconds (not on battery) |
 | Max. frames per second | Upper limit; reached in real-time orbit or at many cycles per day; otherwise a redraw every 0.3-3 s |
@@ -85,10 +85,17 @@ total there. The times for Jupiter are those on the spot; telescopes on Earth se
 - Uranus lies on its side: until its equinox around 2050 the Sun stays on one side of Miranda's sky and never gets
   high at the landing site. Voyager 2 saw only one half of Miranda and Triton; the other half is invented.
 - Pluto and Charon always show each other the same face, so each hangs still in the other's sky.
-- Mars' moons are drawn as spheres, and are therefore no viewpoints.
+- Phobos and Comet 67P are drawn from their measured shapes. Seen from Mars, its moons are drawn as spheres, and Deimos is no
+  viewpoint.
+- Comet 67P: *realistic* shows it as active as it is at its distance from the Sun. At the moment it is a dark rock far out;
+  it comes closest on 9 April 2028. *Day rhythm* plays around that perihelion, with gas and jets. The places of the jets are
+  invented, and the rotation is the one Rosetta measured in 2014, so its phase is arbitrary.
+- Mercury: a day lasts 176 Earth days. Around its closest point to the Sun, the Sun runs backwards for about a week. Day
+  rhythm therefore follows the mean Sun, and the real one is up to 1.6 hours ahead or behind.
+- Ceres: the lonely mountain is modelled after Ahuna Mons, its place in the picture is invented.
 
 Largest errors 2025-2060, seen from the planet: 0.15 deg or better, except Miranda 0.26, our Moon 0.30, Mimas 0.32
-(against JPL Horizons and the full theories). Sun direction: 0.15 deg. Earth's place in the lunar sky: 0.5 deg.
+(against JPL Horizons and the full theories). Sun direction: 0.15 deg, Ceres 0.34. Earth's place in the lunar sky: 0.5 deg.
 All 24 total lunar eclipses from 2026 on that were tested are reproduced.
 
 ## Performance
@@ -136,7 +143,11 @@ the finished package or its images is another: check these terms first.
 |---|---|---|
 | Moon; Earth with clouds and night lights | FarGetaNik and others, from NASA data | none stated |
 | Mars | FarGetaNik, from USGS and MSSS data | none stated |
+| Mercury; Ceres | CelestiaContent, from USGS maps; NASA maps with gaps filled by SevenSpheres | none stated |
 | Phobos; Deimos | A. Anpilogov after P. Stooke; P. Stooke | CC BY 3.0; CC0 |
+| Shape of Phobos | [Ernst et al. 2023](https://doi.org/10.1186/s40623-023-01814-7) | CC BY 4.0 |
+| Shape of Comet 67P | ESA/Rosetta/NAVCAM | CC BY-SA 3.0 IGO |
+| Map of Comet 67P | ItzImcool; ESA/Rosetta/NAVCAM; ESA/Rosetta/MPS for OSIRIS Team MPS/UPD/LAM/IAA/SSO/INTA/UPM/DASP/IDA | CC BY-SA 4.0 |
 | Uranus; Pluto and Charon | A. Anpilogov, B. Jónsson (Uranus) | CC BY-NC-SA 3.0 |
 | Rings of Uranus | E. O. Mendes, NASA/PDS | CC0 |
 | Miranda, Ariel, Umbriel, Titania, Oberon | ItzImcool, P. Schenk, T. Stryk and others | CC BY-SA 4.0 |
@@ -156,6 +167,6 @@ All maps come from [CelestiaContent](https://github.com/CelestiaProject/Celestia
 files hold the full credits.
 
 The orbit table is fitted to the satellite theories ELP2000-82B (Chapront-Touzé, Chapront), Lainey's Mars theory,
-L1.2 (Lainey, Vienne, Duriez), TASS 1.7 (Vienne, Duriez) and GUST86 (Laskar, Jacobson), and for Triton and Charon to
-positions from JPL Horizons. Stellarium's C versions of the theories (L1.2: GPL-2.0-or-later, the others: MIT) are
+L1.2 (Lainey, Vienne, Duriez), TASS 1.7 (Vienne, Duriez) and GUST86 (Laskar, Jacobson), and for Triton, Charon and
+Ceres to positions from JPL Horizons, which also gives the orbit of Comet 67P. Stellarium's C versions of the theories (L1.2: GPL-2.0-or-later, the others: MIT) are
 needed only to repeat the fit and are not included here.

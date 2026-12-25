@@ -151,16 +151,35 @@ float terrainHeight(int T, vec2 p, int det) {
         vec2 w = p + 1300.0*vec2(fbm(p/6000.0, 4), fbm(p/6000.0 + 3.0, 4));
         h = 0.7*manyCraters(p, 5200.0, 0.5, min(det, 5)) + 170.0*fbm(p/3000.0, det);
         h += far*(900.0*smoothstep(-0.30, 0.10, sin(w.y/7600.0 + 0.9)) - 700.0*smoothstep(0.75, 0.95, sin(w.x/5200.0)) + 260.0*fbm(p/1900.0, min(det, 5)));
+    } else if (T == 15) {                            // Mercury: cratered plain, long wrinkled cliff
+        vec2 w = p + 2600.0*vec2(fbm(p/12000.0, 4), fbm(p/12000.0 + 3.0, 4));
+        h = 0.65*manyCraters(p, 4600.0, 0.62, min(det, 6)) + 130.0*fbm(p/3200.0, det);
+        h += far*(1500.0*smoothstep(-1500.0, 900.0, abs(w.x) - 15000.0 + 0.25*w.y) + 1700.0*max(ridged(p/15000.0 + 2.0, 5) - 0.50, 0.0));
+    } else if (T == 16) {                            // Ceres: soft craters and one lonely, steep ice volcano (Ahuna Mons)
+        h = 0.55*manyCraters(p, 5600.0, 0.6, min(det, 6)) + 170.0*fbm(p/3400.0, det) + far*700.0*max(ridged(p/16000.0, 4) - 0.44, 0.0);
+        float m = length((vec2(abs(p.x), p.y) - vec2(17000.0, 4500.0)) + 700.0*vec2(fbm(p/2500.0, 4), fbm(p/2500.0 + 8.0, 4)))/7000.0;
+        h += 4000.0*(1.0 - smoothstep(0.35, 1.0, m)) + 220.0*fbm(p/700.0, min(det, 5))*smoothstep(1.1, 0.8, m);
+    } else if (T == 17) {                            // Phobos: thick dust, craters, parallel grooves; the horizon is one kilometre away
+        float g = (p.x*0.35 + p.y*0.94 + 90.0*fbm(p/800.0, 3))/420.0;
+        h = 1.1*manyCraters(p, 1500.0, 0.7, min(det, 6)) + 70.0*fbm(p/900.0, det) - 26.0*exp(-pow((fract(g) - 0.5)/0.13, 2.0))*(0.5 + noise(p/260.0));
+        h += 420.0*smoothstep(900.0, 3200.0, r0)*max(ridged(p/3600.0 + 1.3, 4) - 0.38, 0.0)*2.0;
+    } else if (T == 18) {                            // Comet: dust plains, boulders, broken cliffs
+        float w = 80.0*fbm(p/300.0, 5), c = smoothstep(480.0, 900.0, r0 + w*2.0)*(0.25 + 1.0*smoothstep(-0.10, 0.18, fbm(p/900.0 + 6.0, 4)));
+        h = 30.0*fbm(p/330.0, det) + 165.0*c + 95.0*c*(ridged(p/260.0 + 2.0, min(det, 6)) - 0.45);
+        for (int i = 0; i < 3; i++) {
+            float z = 90.0/pow(2.1, float(i)); vec2 q = p/z + float(i)*31.0; vec3 b = h3(ivec2(floor(q)), 91 + i);
+            float s = 0.06 + 0.22*b.z*b.z, d = length(fract(q) - 0.5 - 0.4*(b.xy - 0.5))/s*(1.0 + 0.5*fbm(q*5.0, 3)); if (b.x*b.y < 0.14) h += z*s*0.95*sqrt(max(1.0 - d*d, 0.0))*(r0 < 420.0 ? 1.6 : 1.0);
+        }
     } else {                                         // Mimas, Iapetus: saturated with craters
         h = manyCraters(p, 6500.0, 0.95, min(det + 1, 7)) + 330.0*fbm(p/3300.0, det) + far*1500.0*max(ridged(p/17000.0 + 1.0, 4) - 0.4, 0.0);
     }
     // Calmer ground around the observer keeps the horizon in view
-    h *= mix(0.22, 1.0, smoothstep(300.0, 7000.0, r0));
+    h *= mix(0.22, 1.0, T == 18 ? smoothstep(20.0, 420.0, r0)*0.7 + 0.3 : T == 17 ? smoothstep(150.0, 1500.0, r0) : smoothstep(300.0, 7000.0, r0));
     if (det <= 5) return h;                          // far tile: rubble is finer than its texels and would alias into spikes
     // Rubble and small pits; ice moons are smoother
     float rough = T == 5 ? 0.2 : T == 2 || T == 6 || T == 11 || T == 13 ? 0.5 : 1.0;
     h += rough*(9.0*fbm(p/85.0 + 5.0, det) + 1.8*ridged(p/14.0, max(det - 3, 1)));
-    if (T != 5 && T != 6 && T != 1 && T != 10 && T != 11 && T != 13) h += (T == 2 ? 0.4 : 1.0)*manyCraters(p + 777.0, 240.0, T == 2 ? 0.2 : 0.6, clamp(det - 3, 1, 4));
+    if (T != 5 && T != 6 && T != 1 && T != 10 && T != 11 && T != 13 && T != 18) h += (T == 2 ? 0.4 : 1.0)*manyCraters(p + 777.0, 240.0, T == 2 ? 0.2 : 0.6, clamp(det - 3, 1, 4));
     return h;
 }
 

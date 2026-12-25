@@ -4,7 +4,7 @@
 # Decisions:   The maps are not in this repository: several have no stated licence and most others are
 #              CC BY, CC BY-SA or CC BY-NC-SA, so they cannot be offered under MIT (table in README.md). Each user fetches them instead.
 #              Pinned commits, so that a change upstream cannot alter or break the result.
-# Constraints: Needs git, python3 with numpy and Pillow, and network access. Run once before installing.
+# Constraints: Needs git, python3 with numpy, scipy and Pillow, and network access. Run once before installing.
 # Related:     calls tools/make_textures.py
 # === END CONTEXT ===
 set -euo pipefail
@@ -20,10 +20,11 @@ fetch() {   # directory, url, commit, paths...
     git -C "$dir" checkout -q FETCH_HEAD
 }
 maps=()
-for n in moon earth earth-clouds earth-night mars phobos deimos uranus uranus-rings miranda ariel umbriel titania oberon \
+for n in mercury ceres 67p moon earth earth-clouds earth-night mars phobos deimos uranus uranus-rings miranda ariel umbriel titania oberon \
          neptune triton pluto charon jupiter-2018 saturn saturn-rings io europa ganymede callisto mimas enceladus tethys dione rhea titan titan-clouds iapetus; do
     maps+=("/textures/*/$n.jpg" "/textures/*/$n.png")
 done
+maps+=(/models/phobos.cmod /models/67p.cmod)
 echo "Fetching maps (CelestiaContent) ..."
 fetch celestia https://github.com/CelestiaProject/CelestiaContent b361bb6d993a48a6e3cbe0284c71585d8de9e5f9 "${maps[@]}"
 echo "Fetching stars (HYG database) ..."
