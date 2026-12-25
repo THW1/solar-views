@@ -1,4 +1,4 @@
-# Solar Views 0.3
+# Solar Views 0.4
 
 Plasma 6 wallpaper that also serves as lock screen ("screensaver"): views from the Moon, Mars and the moons of the
 outer planets, in real time or following your day.
@@ -36,6 +36,8 @@ keeps the result, so later starts are faster.
 | Body | Moon, Mars (not hovering), Io, Europa, Ganymede, Callisto, Mimas, Enceladus, Titan, Iapetus, Miranda, Triton, Pluto, Charon; in orbit also Earth, Jupiter, Saturn, Uranus, Neptune; or a tour |
 | Look west / east | Surface view: planet and Sun at sunset or at sunrise |
 | Max. frames per second | Upper limit; reached in real-time orbit or at many cycles per day; otherwise a redraw every 0.3-3 s |
+| On battery, seconds between pictures | At least this long between two redraws while on battery (default 5). Hardly visible, except in the fast real-time orbit, which then moves in steps. 0 = no limit |
+| Full-screen windows | Stops redrawing on the screen that a full-screen window covers; the picture catches up afterwards. The lock screen always runs |
 | Render resolution | Lower this first if the desktop stutters; 200 % = antialiasing |
 
 ## What is real, what is staged
@@ -84,13 +86,17 @@ Lowering the render resolution reduces both.
     examples/render.sh                            # renders the scenes of examples/scenes.txt
     ./build.sh                                    # after editing shaders-src/
     python3 tests/render.py out.png 1920x1080 surface io rhythm 2026-12-24T16:00
-    python3 tests/test_view.py                    # start, body changes, landscapes; needs PySide6
+    python3 tests/test_view.py                    # start, body changes, pause, landscapes; needs PySide6
+    python3 tests/test_plugin.py                  # settings; runs without the KDE modules
+    tests/session.sh                              # in a separate, invisible Plasma session: battery, windows, lock screen
     python3 tests/bench.py package/contents/ui/SolarView.qml
-    TZ=Europe/Berlin node tests/test_ephemeris.mjs <reference.json> <path to astronomy-engine>
+    TZ=Europe/Berlin node tests/test_ephemeris.mjs <path to the npm package astronomy-engine>
+
+GitHub runs these tests on every push (`.github/workflows/tests.yml`), the Plasma session on Fedora 45.
 
 Rebuilding the orbit table: compile `l12.c tass17.c elp82b.c marssat.c gust86.c elliptic_to_rectangular.c
 calc_interpolated_elements.c` from Stellarium (`src/core/planetsephems`) to a shared library `ref.so`, then run
-`tools/fit_moons.py ref.so [names]` (prints lines for `moons.mjs`) and `tests/dump_reference.py ref.so` (test reference).
+`tools/fit_moons.py ref.so [names]` (prints lines for `moons.mjs`) and `tests/dump_reference.py ref.so > tests/reference.json` (test reference).
 
 ## Licence
 

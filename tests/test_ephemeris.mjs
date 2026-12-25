@@ -1,22 +1,21 @@
 // === CONTEXT ===
 // Purpose:     Check ephemeris.mjs against independent sources and check the two time modes.
-// Decisions:   Moon truth = positions from the full theories, dumped by tests/dump_reference.py (same
+// Decisions:   Moon truth = positions from the full theories, in tests/reference.json (same
 //              theories as the fit, but other dates and the full JS path), plus JPL Horizons vectors in
 //              tests/horizons.json as a source independent of the fit (except Triton and Charon,
 //              which are fitted to them). Sun truth and the Moon's libration = astronomy-engine.
-// Constraints: arguments: reference.json from tests/dump_reference.py and the path of the npm package
-//              astronomy-engine. Needs TZ=Europe/Berlin, the clock-change test uses its dates.
+// Constraints: Argument: path of the npm package astronomy-engine. Needs TZ=Europe/Berlin, the clock-change
+//              test uses its dates.
 // === END CONTEXT ===
 import fs from "node:fs";
 import assert from "node:assert";
 import { createRequire } from "node:module";
 import * as E from "../package/contents/code/ephemeris.mjs";
-const [ref, eng] = process.argv.slice(2);
-const A = createRequire(import.meta.url)(eng);
+const A = createRequire(import.meta.url)(process.argv[2]);
 const deg = (a, b) => { const x = [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
     return Math.atan2(Math.hypot(...x), a[0]*b[0]+a[1]*b[1]+a[2]*b[2])*180/Math.PI; };
 
-for (const [name, rows] of Object.entries(JSON.parse(fs.readFileSync(ref)))) {
+for (const [name, rows] of Object.entries(JSON.parse(fs.readFileSync(new URL("reference.json", import.meta.url))))) {
     let worst = 0, range = 0;
     for (const [d, ...p] of rows) {
         const q = E.moonState(name, d).pos;

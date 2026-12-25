@@ -13,5 +13,7 @@
     <entry name="CyclesPerDay" type="Int"><default>1</default><min>1</min><max>24</max></entry>
     <entry name="MaxFps" type="Int"><default>15</default><min>1</min><max>60</max></entry>
     <entry name="RenderScale" type="Int"><label>Percent of native resolution</label><default>100</default><min>25</min><max>200</max></entry>
+    <entry name="BatteryInterval" type="Int"><label>On battery at least this many seconds between pictures, 0 = no limit</label><default>5</default><min>0</min><max>60</max></entry>
+    <entry name="PauseCovered" type="Bool"><label>Stop behind full-screen windows</label><default>true</default></entry>
   </group>
 </kcfg>

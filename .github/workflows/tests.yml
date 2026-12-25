@@ -1,0 +1,74 @@
+# === CONTEXT ===
+# Purpose:     Runs all tests on every push: orbits, picture, and the plugin in a real Plasma.
+# Decisions:   The maps are kept in the cache, never as an artifact: anyone could download an artifact, and
+#              several maps may not be passed on (header of get_maps.sh).
+#              The Plasma job runs in a Fedora container, the system the plugin is made for.
+# Constraints: No GPU there, so everything draws with software OpenGL.
+# Related:     tests/test_ephemeris.mjs, tests/test_plugin.py, tests/test_view.py, tests/session.sh
+# === END CONTEXT ===
+name: Tests
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  TZ: Europe/Berlin
+  LIBGL_ALWAYS_SOFTWARE: 1
+
+jobs:
+  orbits:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm install --prefix /tmp/npm astronomy-engine@2.1.19
+      - run: node tests/test_ephemeris.mjs /tmp/npm/node_modules/astronomy-engine
+
+  picture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env: { QSG_RHI_BACKEND: opengl, QT_QPA_PLATFORM: xcb }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends xvfb libegl1 libgl1 libgl1-mesa-dri libopengl0 libxkbcommon-x11-0 \
+              libdbus-1-3 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
+              libxcb-xinerama0 libxcb-xkb1 fonts-dejavu-core
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q PySide6-Essentials numpy pillow
+      - id: maps
+        uses: actions/cache@v6
+        with:
+          path: package/contents/images
+          key: maps-${{ hashFiles('get_maps.sh', 'tools/make_textures.py') }}
+      - if: steps.maps.outputs.cache-hit != 'true'
+        run: PATH=/tmp/venv/bin:$PATH ./get_maps.sh
+      - run: xvfb-run -a -s "-screen 0 1920x1200x24" /tmp/venv/bin/python tests/test_plugin.py
+      - run: xvfb-run -a -s "-screen 0 1920x1200x24" /tmp/venv/bin/python tests/test_view.py
+
+  plasma:
+    needs: picture
+    runs-on: ubuntu-24.04
+    container: fedora:45
+    timeout-minutes: 30
+    steps:
+      - run: |
+          dnf install -yq --setopt=install_weak_deps=False git plasma-desktop plasma-workspace kwin kscreenlocker powerdevil kf6-kpackage \
+              python3-dbusmock python3-pyside6 mesa-dri-drivers dbus-daemon glib2 procps-ng libcap util-linux dejavu-sans-fonts
+          rpm -q plasma-workspace kwin qt6-qtdeclarative
+          # The container does not grant this capability, and the kernel would refuse to start the file
+          setcap -r "$(readlink -f "$(command -v kwin_wayland)")" || true
+          useradd -m tester
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: package/contents/images
+          key: maps-${{ hashFiles('get_maps.sh', 'tools/make_textures.py') }}
+          fail-on-cache-miss: true
+      - run: |
+          cp -r . /tmp/src && chown -R tester /tmp/src
+          su - tester -c "timeout 600 /tmp/src/tests/session.sh"

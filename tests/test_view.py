@@ -71,6 +71,23 @@ for body, view in [("titan", 2), ("mimas", 0), ("saturn", 1)]:
 v.close()
 print("body changes ok")
 
+# 2b. Pause and battery interval: how often the scene is worked out
+v, r = make(body="jupiter", view=1, cyclesPerDay=24, maxFps=20); wait(lambda: r.property("ready"))
+ticks = []; r.sChanged.connect(lambda: ticks.append(time.time()))
+def count(sec):
+    ticks.clear(); end = time.time() + sec
+    while time.time() < end: app.processEvents(); time.sleep(.002)
+    return len(ticks)
+assert count(2) > 4
+r.setProperty("minInterval", 1500); n = count(3.5); assert 1 <= n <= 3, n
+r.setProperty("minInterval", 0); assert count(2) > 4
+r.setProperty("paused", True); assert count(2) == 0
+r.setProperty("body", "saturn"); wait(lambda: r.property("ready") and r.property("shownBody") == "saturn")   # settings still work
+wait(lambda: r.childItems()[-1].opacity() == 0); assert count(1) == 0
+r.setProperty("paused", False); assert len(ticks) == 1, "must catch up at once"
+v.close()
+print("pause and battery interval ok")
+
 # 3. The landscape is there right after start, whatever came before
 noon = dt.datetime(2026, 12, 24, 14).timestamp()*1000
 for body in ["io", "mimas", "europa", "mars", "triton"]:

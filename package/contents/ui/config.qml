@@ -20,6 +20,8 @@ Kirigami.FormLayout {
     property alias cfg_CyclesPerDay: cycles.value
     property alias cfg_MaxFps: fps.value
     property alias cfg_RenderScale: scale.value
+    property alias cfg_BatteryInterval: battery.value
+    property alias cfg_PauseCovered: covered.checked
 
     QQC2.ComboBox {
         id: timeMode
@@ -71,5 +73,17 @@ Kirigami.FormLayout {
         id: scale
         Kirigami.FormData.label: "Render resolution (%):"
         from: 25; to: 200; stepSize: 25
+    }
+    QQC2.SpinBox {
+        id: battery
+        Kirigami.FormData.label: "On battery, seconds between pictures:"
+        from: 0; to: 60
+        textFromValue: value => value === 0 ? "no limit" : String(value)
+        valueFromText: text => parseInt(text) || 0
+    }
+    QQC2.CheckBox {
+        id: covered
+        Kirigami.FormData.label: "Full-screen windows:"
+        text: "Pause while one covers the desktop"
     }
 }

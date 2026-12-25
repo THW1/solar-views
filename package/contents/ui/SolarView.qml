@@ -10,6 +10,7 @@
 //              The first use of the shaders can block the whole desktop for seconds while the driver
 //              compiles them (it keeps the result on disk). So the picture waits until a note is on
 //              screen. The plugin cannot tell whether the cache is filled, hence the note always shows.
+//              Battery and windows are only passed in (minInterval, paused), see the first decision.
 //              The tour position is derived from the clock, so all monitors and the lock screen agree.
 // Constraints: ShaderEffect maps uniforms by property name; names must equal those in the shaders.
 // Invariants:  stars.png needs smooth: false and mipmap: false (data texture).
@@ -30,6 +31,8 @@ Item {
     property int cyclesPerDay: 1
     property int tourMinutes: 60
     property int maxFps: 15
+    property int minInterval: 0         // ms between pictures at least, stronger than maxFps (battery)
+    property bool paused: false         // the clock stands still; changed settings are still drawn
     property real renderScale: 1.0
     property double fixedTime: 0        // ms since epoch; > 0 freezes the clock (tests)
 
@@ -64,7 +67,7 @@ Item {
         const need = Math.PI * s.planetSize * px.height, w = need > 2048 ? 4096 : need > 1024 ? 2048 : 1024;
         if (fresh || w > planetMapWidth) planetMapWidth = w;
         const pxPerSecond = s.rate * px.height / (2 * s.cam.tanV);
-        timer.interval = Math.min(3000, Math.max(1000 / maxFps, 333 / pxPerSecond));
+        timer.interval = Math.max(minInterval, Math.min(3000, Math.max(1000 / maxFps, 333 / pxPerSecond)));
         changing = b !== shownBody || view !== shownView;       // last, see above
     }
     function v4(a, w) { return Qt.vector4d(a[0], a[1], a[2], w); }
@@ -78,8 +81,10 @@ Item {
     onTourMinutesChanged: refresh()
     onFixedTimeChanged: refresh()
     onPxChanged: refresh()
+    onMinIntervalChanged: refresh()
+    onPausedChanged: if (!paused) refresh()
     Component.onCompleted: { started = fixedTime > 0; refresh(); }
-    Timer { id: timer; running: root.visible && root.fixedTime <= 0; repeat: true; onTriggered: root.refresh() }
+    Timer { id: timer; running: root.visible && !root.paused && root.fixedTime <= 0; repeat: true; onTriggered: root.refresh() }
 
     component Map: Image { visible: false; asynchronous: true; mipmap: true }
     Map { id: planetImg; source: root.s ? "../images/" + root.s.planet + ".jpg" : ""; sourceSize.width: root.planetMapWidth }

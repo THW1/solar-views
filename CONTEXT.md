@@ -12,6 +12,7 @@ package/                     the installable plugin (what kpackagetool6 gets)
   contents/config/main.xml   settings: keys, defaults, limits
   contents/ui/main.qml       Plasma entry point, passes settings on
   contents/ui/config.qml     settings page
+  contents/ui/{PowerState,WindowWatch}.qml  battery and full-screen windows, only loaded if Plasma offers them
   contents/ui/SolarView.qml  the picture: timer, texture loading, three render passes
   contents/code/ephemeris.mjs  bodies, positions, time modes, cameras
   contents/code/moons.mjs    orbit table, generated
@@ -19,7 +20,8 @@ package/                     the installable plugin (what kpackagetool6 gets)
   contents/images/           NOT in git, built by get_maps.sh
 shaders-src/                 shader sources: bake, ground, view + shared terrain.glsl
 tools/                       fit_moons.py (orbit table), make_textures.py (images)
-tests/                       orbit and geometry tests, display tests, benchmark, renderer
+tests/                       orbit and geometry tests, display tests, real Plasma session, benchmark, renderer
+.github/workflows/tests.yml  runs the tests on every push
 examples/                    pictures, scene list, render script
 ```
 
@@ -28,6 +30,7 @@ examples/                    pictures, scene list, render script
 flowchart LR
   S[main.xml settings] --> M[main.qml] --> V[SolarView.qml::refresh]
   T[timer] --> V
+  W[PowerState, WindowWatch] --> M
   V --> E[ephemeris.mjs::scene]
   E --> F[view.frag: light and sky, every redraw]
   E2[ephemeris.mjs::groundCamera] --> G[ground.frag: visible ground, once per place]
@@ -51,6 +54,8 @@ Couplings that no import shows:
 - tools/fit_moons.py::frame → package/contents/code/ephemeris.mjs::starFrame (same world frame)
 - tests/dump_reference.py → tools/fit_moons.py::equinoctial (executes the file up to there)
 - examples/render.sh → tests/render.py (argument order)
+- package/contents/ui/main.qml::windows → package/contents/ui/WindowWatch.qml::screen; package/contents/ui/main.qml::power → package/contents/ui/PowerState.qml::onBattery (through a Loader, by name)
+- tests/session.sh → package/contents/ui/SolarView.qml::refresh (adds a log line after the line that opens it)
 - tests/test_view.py → package/contents/ui/SolarView.qml::cover, package/contents/ui/SolarView.qml::note (position among the children)
 
 Adding a body touches: PLANETS or MOONS and LANDINGS in `ephemeris.mjs`, an orbit in `moons.mjs`, a branch in
@@ -59,7 +64,7 @@ and the credits in `README.md`.
 
 ## Run and test
 See "Development" in `README.md`. Without a GPU: `LIBGL_ALWAYS_SOFTWARE=1 QSG_RHI_BACKEND=opengl` under `xvfb-run`.
-`reference.json` and `astronomy-engine` for the orbit test are not in the repository.
+The npm package `astronomy-engine` for the orbit test is not in the repository.
 
 ## Conventions
 - `.qsb` files are committed; a shader edit without `build.sh` has no effect.
@@ -70,5 +75,6 @@ See "Development" in `README.md`. Without a GPU: `LIBGL_ALWAYS_SOFTWARE=1 QSG_RH
 ## Known limitations
 - Confirmed in a real Plasma session (Fedora, Radeon 880M) as wallpaper and lock screen. GPU load there is not
   measured; the automated tests and all timings use software OpenGL.
+- `PowerState.qml` and `WindowWatch.qml` use private KDE modules; tested with Plasma 6.7.
 - Accuracy and simplifications: header of `ephemeris.mjs`; staged brightness: header of `view.frag`.
 - Fit range of the orbits: header of `tools/fit_moons.py`.
