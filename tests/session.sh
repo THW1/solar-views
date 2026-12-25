@@ -49,7 +49,7 @@ for i in $(seq 60); do sleep 1; shellcall "print(desktops().length)" 2>/dev/null
 shellcall 'for (const d of desktops()) { d.wallpaperPlugin = "io.github.thw1.solarviews";
     d.currentConfigGroup = ["Wallpaper", "io.github.thw1.solarviews", "General"];
     d.writeConfig("View", 1); d.writeConfig("CyclesPerDay", 24); d.writeConfig("MaxFps", 4); d.writeConfig("BatteryInterval", 3);
-    d.writeConfig("RenderScale", 50); d.reloadConfig(); }' > /dev/null
+    d.writeConfig("RenderScale", 50); d.writeConfig("Events", 0); d.reloadConfig(); }' > /dev/null
 for i in $(seq 60); do sleep 1; [ "$(count)" -gt 20 ] && break; done
 n=$(redraws 6); echo "mains: $n redraws in 6 s"; [ "$n" -ge 8 ] || fail "picture does not run"
 upower UpdateProperties org.freedesktop.UPower '{"OnBattery": <true>}'
@@ -72,6 +72,7 @@ View=1
 CyclesPerDay=24
 MaxFps=4
 RenderScale=50
+Events=0
 END
 kill $shell; window showFullScreen
 $(find /usr/lib* -name kscreenlocker_greet 2>/dev/null | head -1) --testing >> "$log" 2>&1 & lock=$!

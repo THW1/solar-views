@@ -9,7 +9,7 @@
 # Constraints: Needs PySide6 and an OpenGL driver; software Mesa works.
 # === END CONTEXT ===
 import datetime as dt, pathlib, sys, time
-from PySide6.QtCore import Qt, QUrl, qInstallMessageHandler
+from PySide6.QtCore import QMetaObject, Qt, QUrl, qInstallMessageHandler
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtQuick import QQuickView
 
@@ -87,6 +87,34 @@ wait(lambda: r.childItems()[-1].opacity() == 0); assert count(1) == 0
 r.setProperty("paused", False); assert len(ticks) == 1, "must catch up at once"
 v.close()
 print("pause and battery interval ok")
+
+# 2c. Sky events: shown when they happen; a replay comes and goes behind the cover and leaves the old view
+eclipse = dt.datetime(2027, 8, 2, 12).timestamp()*1000
+for events, want in [(0, ("titan", 0)), (1, ("moon", 2))]:
+    v, r = make(body="titan", view=0, events=events, fixedTime=eclipse); wait(lambda: r.property("ready"))
+    assert (r.property("shownBody"), r.property("shownView")) == want
+    caption = r.childItems()[-2]; assert caption.isVisible() == bool(events)
+    if events: assert "solar eclipse" in caption.property("text") and "2 Aug 2027, 12:00" in caption.property("text"), caption.property("text")
+    v.close()
+v, r = make(body="titan", view=2, minInterval=5000)          # as on battery: a replay by hand must still run smoothly
+cover = r.childItems()[-1]; caption = r.childItems()[-2]
+wait(lambda: r.property("ready") and cover.opacity() == 0)
+def scene_now(): return r.property("shownKey"), r.property("shownBody"), r.property("shownView")
+seen = [scene_now()]
+def watch():
+    if scene_now() != seen[-1]: assert cover.opacity() == 1, "event appeared with the cover open"; seen.append(scene_now())
+def settled(): watch(); return r.property("ready") and cover.opacity() == 0 and not r.property("changing")
+QMetaObject.invokeMethod(r, "replayNext"); wait(lambda: settled() and r.property("shownKey") != "")
+assert caption.isVisible() and "Time lapse" in caption.property("text")
+ticks = []; r.sChanged.connect(lambda: ticks.append(r.property("s").property("days").toNumber()))
+end = time.time() + 3
+while time.time() < end: app.processEvents(); time.sleep(.002)
+assert len(ticks) > 6 and all(a < b for a, b in zip(ticks, ticks[1:])) and ticks[-1] - ticks[0] > 0.001, ticks
+first = r.property("shownKey"); QMetaObject.invokeMethod(r, "replayNext"); wait(lambda: settled() and r.property("shownKey") not in ("", first))
+r.setProperty("manual", {"began": time.time()*1000 - 88000, "index": 0}); wait(lambda: settled() and r.property("shownKey") == "")
+assert (r.property("shownBody"), r.property("shownView")) == ("titan", 2) and not caption.isVisible()
+v.close()
+print("sky events ok:", len(seen), "scenes")
 
 # 3. The landscape is there right after start, whatever came before
 noon = dt.datetime(2026, 12, 24, 14).timestamp()*1000

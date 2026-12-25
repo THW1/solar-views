@@ -1,4 +1,4 @@
-# Solar Views 0.4
+# Solar Views 0.5
 
 Plasma 6 wallpaper that also serves as lock screen ("screensaver"): views from the Moon, Mars and the moons of the
 outer planets, in real time or following your day.
@@ -35,10 +35,27 @@ keeps the result, so later starts are faster.
 | Viewpoint | Surface, low orbit (0.3 radii up), hovering at a moon |
 | Body | Moon, Mars (not hovering), Io, Europa, Ganymede, Callisto, Mimas, Enceladus, Titan, Iapetus, Miranda, Triton, Pluto, Charon; in orbit also Earth, Jupiter, Saturn, Uranus, Neptune; or a tour |
 | Look west / east | Surface view: planet and Sun at sunset or at sunrise |
+| Sky events | *When they happen*: the view switches to an event while it lasts, in real time. *Also replay*: in addition, one of the coming events every so many minutes as a time lapse of 90 seconds (not on battery) |
 | Max. frames per second | Upper limit; reached in real-time orbit or at many cycles per day; otherwise a redraw every 0.3-3 s |
 | On battery, seconds between pictures | At least this long between two redraws while on battery (default 5). Hardly visible, except in the fast real-time orbit, which then moves in steps. 0 = no limit |
 | Full-screen windows | Stops redrawing on the screen that a full-screen window covers; the picture catches up afterwards. The lock screen always runs |
 | Render resolution | Lower this first if the desktop stutters; 200 % = antialiasing |
+
+## Sky events
+
+- the Moon's shadow crosses Earth (solar eclipse, seen from beside the Moon)
+- Earth covers the Sun (lunar eclipse, seen from the Moon's surface; the next one is on 31 December 2028)
+- two moon shadows on Jupiter at once
+- Io or Europa passes in front of Jupiter, seen from the next moon out
+
+The settings page lists the next one of each kind. **Right-click the desktop > Replay Next Sky Event** shows it at
+once; choose it again for the one after. A line in the top right corner says what you see, with the time in your time zone.
+
+Checked against [astronomy-engine](https://github.com/cosinekitty/astronomy): every solar eclipse until 2050 whose
+central shadow meets Earth (within 15 minutes; cases that just graze the rim aside), every total lunar eclipse until
+2050, and all 44 double shadows on Jupiter of the next 500 days (within 4 minutes). From one place on the Moon the
+middle of a lunar eclipse can differ by up to 43 minutes from the time in an almanac, and a few eclipses that are partial from Earth are
+total there. The times for Jupiter are those on the spot; telescopes on Earth see them 33-54 minutes later.
 
 ## What is real, what is staged
 
@@ -88,6 +105,7 @@ Lowering the render resolution reduces both.
     python3 tests/render.py out.png 1920x1080 surface io rhythm 2026-12-24T16:00
     python3 tests/test_view.py                    # start, body changes, pause, landscapes; needs PySide6
     python3 tests/test_plugin.py                  # settings; runs without the KDE modules
+    node tests/test_events.mjs <path to the npm package astronomy-engine>
     tests/session.sh                              # in a separate, invisible Plasma session: battery, windows, lock screen
     python3 tests/bench.py package/contents/ui/SolarView.qml
     TZ=Europe/Berlin node tests/test_ephemeris.mjs <path to the npm package astronomy-engine>

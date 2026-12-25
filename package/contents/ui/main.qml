@@ -6,11 +6,18 @@
 // Tests:       tests/test_plugin.py, tests/session.sh
 // === END CONTEXT ===
 import QtQuick
+import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 
 WallpaperItem {
     id: root
+    contextualActions: PlasmaCore.Action {
+        text: "Replay Next Sky Event"
+        icon.name: "media-playback-start"
+        onTriggered: solar.replayNext()
+    }
     SolarView {
+        id: solar
         anchors.fill: parent
         view: root.configuration.View
         body: root.configuration.Body
@@ -20,6 +27,8 @@ WallpaperItem {
         tourMinutes: root.configuration.TourMinutes
         maxFps: root.configuration.MaxFps
         renderScale: root.configuration.RenderScale / 100
+        events: root.configuration.Events
+        replayMinutes: root.configuration.ReplayMinutes
         minInterval: power.item?.onBattery ? root.configuration.BatteryInterval * 1000 : 0
         paused: windows.item?.covered ?? false
     }

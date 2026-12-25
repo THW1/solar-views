@@ -4,7 +4,7 @@
 #              several maps may not be passed on (header of get_maps.sh).
 #              The Plasma job runs in a Fedora container, the system the plugin is made for.
 # Constraints: No GPU there, so everything draws with software OpenGL.
-# Related:     tests/test_ephemeris.mjs, tests/test_plugin.py, tests/test_view.py, tests/session.sh
+# Related:     tests/test_ephemeris.mjs, tests/test_events.mjs, tests/test_plugin.py, tests/test_view.py, tests/session.sh
 # === END CONTEXT ===
 name: Tests
 on:
@@ -27,6 +27,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --prefix /tmp/npm astronomy-engine@2.1.19
       - run: node tests/test_ephemeris.mjs /tmp/npm/node_modules/astronomy-engine
+      - run: node tests/test_events.mjs /tmp/npm/node_modules/astronomy-engine
 
   picture:
     runs-on: ubuntu-24.04

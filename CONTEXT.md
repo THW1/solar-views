@@ -16,6 +16,7 @@ package/                     the installable plugin (what kpackagetool6 gets)
   contents/ui/SolarView.qml  the picture: timer, texture loading, three render passes
   contents/code/ephemeris.mjs  bodies, positions, time modes, cameras
   contents/code/moons.mjs    orbit table, generated
+  contents/code/events.mjs   sky events: search, and which one is on screen when
   contents/shaders/*.qsb     compiled shaders, committed
   contents/images/           NOT in git, built by get_maps.sh
 shaders-src/                 shader sources: bake, ground, view + shared terrain.glsl
@@ -31,7 +32,7 @@ flowchart LR
   S[main.xml settings] --> M[main.qml] --> V[SolarView.qml::refresh]
   T[timer] --> V
   W[PowerState, WindowWatch] --> M
-  V --> E[ephemeris.mjs::scene]
+  V --> X[events.mjs::showAt: event or normal view] --> E[ephemeris.mjs::scene]
   E --> F[view.frag: light and sky, every redraw]
   E2[ephemeris.mjs::groundCamera] --> G[ground.frag: visible ground, once per place]
   B[bake.frag: heights, once per body] --> G --> F
@@ -54,9 +55,10 @@ Couplings that no import shows:
 - tools/fit_moons.py::frame → package/contents/code/ephemeris.mjs::starFrame (same world frame)
 - tests/dump_reference.py → tools/fit_moons.py::equinoctial (executes the file up to there)
 - examples/render.sh → tests/render.py (argument order)
+- package/contents/code/events.mjs::showAt → package/contents/ui/SolarView.qml::shown (field names event, time, speed, replay)
 - package/contents/ui/main.qml::windows → package/contents/ui/WindowWatch.qml::screen; package/contents/ui/main.qml::power → package/contents/ui/PowerState.qml::onBattery (through a Loader, by name)
 - tests/session.sh → package/contents/ui/SolarView.qml::refresh (adds a log line after the line that opens it)
-- tests/test_view.py → package/contents/ui/SolarView.qml::cover, package/contents/ui/SolarView.qml::note (position among the children)
+- tests/test_view.py → package/contents/ui/SolarView.qml::cover, package/contents/ui/SolarView.qml::note, package/contents/ui/SolarView.qml::caption (position among the children)
 
 Adding a body touches: PLANETS or MOONS and LANDINGS in `ephemeris.mjs`, an orbit in `moons.mjs`, a branch in
 `terrain.glsl` and `ground.frag`, file lists in `get_maps.sh` and `make_textures.py`, the lists in `tests/test_view.py`,
@@ -70,6 +72,7 @@ The npm package `astronomy-engine` for the orbit test is not in the repository.
 - `.qsb` files are committed; a shader edit without `build.sh` has no effect.
 - Maps never enter git, and pictures only if their maps allow it (header of `get_maps.sh`, `examples/README.md`).
 - Brightness and landscapes are staged, positions are not; `README.md` tells users which is which.
+- No generator functions in the `.mjs` files: Qt 6.8 crashes on them, and with it the desktop.
 - Angles are radians; degrees appear only as literals and tables and are converted with `RAD` where they are used.
 
 ## Known limitations

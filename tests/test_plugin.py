@@ -2,7 +2,7 @@
 # === CONTEXT ===
 # Purpose:     Checks main.qml and the settings without Plasma: every key exists in all three places, and the
 #              picture runs when the KDE modules behind PowerState.qml and WindowWatch.qml are missing.
-# Decisions:   Only WallpaperItem is replaced by a stand-in; leaving the other modules out is the point here.
+# Decisions:   Only WallpaperItem and the menu action are replaced by stand-ins; leaving the other modules out is the point here.
 #              The real modules are tested by tests/session.sh.
 # Constraints: Needs PySide6 and an OpenGL driver; software Mesa works.
 # === END CONTEXT ===
@@ -26,7 +26,10 @@ qInstallMessageHandler(lambda t, c, m: messages.append(m))
 app = QGuiApplication(sys.argv[:1])
 stubs = tempfile.TemporaryDirectory(); d = pathlib.Path(stubs.name) / "org/kde/plasma/plasmoid"; d.mkdir(parents=True)
 (d / "qmldir").write_text("module org.kde.plasma.plasmoid\nWallpaperItem 1.0 WallpaperItem.qml\n")
-(d / "WallpaperItem.qml").write_text("import QtQuick\nItem { property var configuration }\n")
+(d / "WallpaperItem.qml").write_text("import QtQuick\nItem { property var configuration; property list<QtObject> contextualActions }\n")
+core = d.parent / "core"; core.mkdir()
+(core / "qmldir").write_text("module org.kde.plasma.core\nAction 1.0 Action.qml\n")
+(core / "Action.qml").write_text("import QtQml\nQtObject { component Icon: QtObject { property string name }\n property string text; property Icon icon: Icon {}\n signal triggered }\n")
 # A parent with screenGeometry, as on the desktop, so that both loaders try
 (d.parent / "Desktop.qml").write_text(f'''import QtQuick
 Item {{ property rect screenGeometry: Qt.rect(0, 0, 480, 270); property var configuration

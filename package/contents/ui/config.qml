@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import "../code/ephemeris.mjs" as Eph
+import "../code/events.mjs" as Events
 
 Kirigami.FormLayout {
     id: root
@@ -20,6 +21,8 @@ Kirigami.FormLayout {
     property alias cfg_CyclesPerDay: cycles.value
     property alias cfg_MaxFps: fps.value
     property alias cfg_RenderScale: scale.value
+    property alias cfg_Events: events.currentIndex
+    property alias cfg_ReplayMinutes: replay.value
     property alias cfg_BatteryInterval: battery.value
     property alias cfg_PauseCovered: covered.checked
 
@@ -63,6 +66,23 @@ Kirigami.FormLayout {
         Kirigami.FormData.label: "Surface view:"
         text: "Look west (sunset side) instead of east"
         enabled: view.currentIndex === 0
+    }
+    QQC2.ComboBox {
+        id: events
+        Kirigami.FormData.label: "Sky events:"
+        model: ["Off", "Show when they happen", "Also replay coming ones in time lapse"]
+    }
+    QQC2.SpinBox {
+        id: replay
+        Kirigami.FormData.label: "Replay one every (min):"
+        enabled: events.currentIndex === 2
+        from: 5; to: 1440
+    }
+    QQC2.Label {
+        Kirigami.FormData.label: "Coming up:"
+        enabled: events.currentIndex > 0
+        // The next one of each kind
+        text: Events.upcoming(Date.now()).filter((e, i, all) => all.findIndex(o => o.title === e.title) === i).map(e => new Date(e.start).toLocaleString(Qt.locale("en_GB"), "d MMM yyyy, hh:mm") + "  " + e.title).join("\n")
     }
     QQC2.SpinBox {
         id: fps

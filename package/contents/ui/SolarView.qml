@@ -11,16 +11,21 @@
 //              compiles them (it keeps the result on disk). So the picture waits until a note is on
 //              screen. The plugin cannot tell whether the cache is filled, hence the note always shows.
 //              Battery and windows are only passed in (minInterval, paused), see the first decision.
+//              A sky event replaces body, viewpoint and time for a while; it comes and goes behind the
+//              cover like any other change of body. Replays ignore minInterval: 90 seconds in steps of 5
+//              would be 18 pictures. So on battery only replays started by hand run.
 //              The tour position is derived from the clock, so all monitors and the lock screen agree.
 // Constraints: ShaderEffect maps uniforms by property name; names must equal those in the shaders.
 // Invariants:  stars.png needs smooth: false and mipmap: false (data texture).
 //              Properties of the items bake and ground must not change with time: their maps re-render
 //              on every change, and that is the expensive part.
+// Related:     package/contents/code/events.mjs picks the events.
 // Tests:       tests/test_view.py, tests/bench.py, tests/render.py
 // === END CONTEXT ===
 import QtQuick
 import QtQuick.Window
 import "../code/ephemeris.mjs" as Eph
+import "../code/events.mjs" as Events
 
 Item {
     id: root
@@ -33,12 +38,20 @@ Item {
     property int maxFps: 15
     property int minInterval: 0         // ms between pictures at least, stronger than maxFps (battery)
     property bool paused: false         // the clock stands still; changed settings are still drawn
+    property int events: 0              // 0 off, 1 show them when they happen, 2 also replay coming ones
+    property int replayMinutes: 30
     property real renderScale: 1.0
     property double fixedTime: 0        // ms since epoch; > 0 freezes the clock (tests)
 
     // What is on screen now; follows view/body once the cover is closed
     property int shownView: 0
     property string shownBody: ""
+    property var shown: null            // sky event on screen (result of Events.showAt), null = normal view
+    property string shownKey: ""
+    property var manual: null           // replay started by hand
+    property int nextReplay: 0
+    readonly property bool west: shown !== null || lookWest
+    readonly property bool rhythm: shown === null && dayRhythm
     property bool changing: false
     property int planetMapWidth: 1024
     property bool started: false        // the note is on screen, the heavy work may begin
@@ -56,20 +69,26 @@ Item {
     // evaluation of ready, and ready then stays false for good. Hence Qt.callLater there.
     function refresh() {
         if (width < 1 || height < 1) return;
-        const now = fixedTime > 0 ? new Date(fixedTime) : new Date();
-        const all = Eph.bodiesFor(view);
-        const b = body === "tour" ? all[Math.floor(now.getTime() / 60000 / tourMinutes) % all.length]
-                                  : all.includes(body) ? body : "io";
-        const fresh = cover.opacity === 1 && (b !== shownBody || view !== shownView);
-        if (fresh) { shownBody = b; shownView = view; }
-        s = Eph.scene(now, { body: shownBody, view: shownView, dayRhythm: dayRhythm, west: lookWest, cyclesPerDay: cyclesPerDay }, width / height);
+        const now = fixedTime > 0 ? fixedTime : Date.now();
+        const show = Events.showAt(now, { live: events > 0, every: events > 1 && minInterval === 0 ? replayMinutes : 0, manual: manual });
+        const key = show ? show.event.title + show.event.start + show.replay : "";
+        const all = Eph.bodiesFor(view), v = show ? show.event.view : view;
+        const b = show ? show.event.body : body === "tour" ? all[Math.floor(now / 60000 / tourMinutes) % all.length]
+                                         : all.includes(body) ? body : "io";
+        const other = () => b !== shownBody || v !== shownView || key !== shownKey;
+        const fresh = cover.opacity === 1 && other();
+        if (fresh) { shownBody = b; shownView = v; shownKey = key; }
+        if (key === shownKey) shown = show;                     // otherwise the old event stands still until the cover is closed
+        s = Eph.scene(new Date(shown ? shown.time : now), { body: shownBody, view: shownView, dayRhythm: rhythm, west: west, cyclesPerDay: cyclesPerDay }, width / height);
         // Only as much of the planet map as the planet fills on screen; grows, but shrinks only on a change
         const need = Math.PI * s.planetSize * px.height, w = need > 2048 ? 4096 : need > 1024 ? 2048 : 1024;
         if (fresh || w > planetMapWidth) planetMapWidth = w;
-        const pxPerSecond = s.rate * px.height / (2 * s.cam.tanV);
-        timer.interval = Math.max(minInterval, Math.min(3000, Math.max(1000 / maxFps, 333 / pxPerSecond)));
-        changing = b !== shownBody || view !== shownView;       // last, see above
+        const pxPerSecond = s.rate * (shown ? shown.speed : 1) * px.height / (2 * s.cam.tanV);
+        timer.interval = Math.max(shown && shown.replay ? 0 : minInterval, Math.min(3000, Math.max(1000 / maxFps, 333 / pxPerSecond)));
+        changing = other();                                     // last, see above
     }
+    /** Replays the next sky event, a further call the one after it. */
+    function replayNext() { manual = { began: Date.now(), index: nextReplay++ }; refresh(); }
     function v4(a, w) { return Qt.vector4d(a[0], a[1], a[2], w); }
     function moon(i) { return s && i < s.moons.length ? v4(s.moons[i], s.moons[i][3]) : Qt.vector4d(0, 0, 0, 0); }
 
@@ -82,6 +101,8 @@ Item {
     onFixedTimeChanged: refresh()
     onPxChanged: refresh()
     onMinIntervalChanged: refresh()
+    onEventsChanged: refresh()
+    onReplayMinutesChanged: refresh()
     onPausedChanged: if (!paused) refresh()
     Component.onCompleted: { started = fixedTime > 0; refresh(); }
     Timer { id: timer; running: root.visible && !root.paused && root.fixedTime <= 0; repeat: true; onTriggered: root.refresh() }
@@ -122,7 +143,7 @@ Item {
         width: root.width; height: root.height
         visible: false
         blending: false
-        readonly property var g: root.onGround ? Eph.groundCamera({ view: 0, body: root.shownBody, west: root.lookWest }, width / Math.max(1, height)) : null
+        readonly property var g: root.onGround ? Eph.groundCamera({ view: 0, body: root.shownBody, west: root.west }, width / Math.max(1, height)) : null
         property var heightTex: heightMap
         property vector4d gRight: g ? root.v4(g.right, g.tanV) : Qt.vector4d(1, 0, 0, 1)
         property vector4d gUp: g ? root.v4(g.up, width / height) : Qt.vector4d(0, 0, 1, 1)
@@ -166,7 +187,7 @@ Item {
         property vector4d haze: c && c.look.haze ? root.v4(c.look.haze, c.look.haze[3]) : Qt.vector4d(0, 0, 0, 0)
         property vector4d shine: root.v4(c ? c.look.shine : zero, 0)
         property vector4d bodyPos: c ? root.v4(c.bodyPos, root.shownView) : Qt.vector4d(9, 0, 0, 0)
-        property vector4d bodyInfo: c ? Qt.vector4d(root.terrain, c.shine, c.elev, root.dayRhythm ? 1 : 0) : Qt.vector4d(0, 0, 0, 0)
+        property vector4d bodyInfo: c ? Qt.vector4d(root.terrain, c.shine, c.elev, root.rhythm ? 1 : 0) : Qt.vector4d(0, 0, 0, 0)
         property vector4d axX: root.v4(c ? c.bodyAxes[0] : zero, root.bodyRadius)
         property vector4d axY: root.v4(c ? c.bodyAxes[1] : zero, root.groundTop)
         property vector4d axZ: root.v4(c ? c.bodyAxes[2] : zero, c ? c.bodyScale : 0)
@@ -188,9 +209,22 @@ Item {
         fragmentShader: "../shaders/view.frag.qsb"
     }
 
+    Text {
+        id: caption
+        anchors { top: parent.top; right: parent.right; margins: root.height / 24 }
+        visible: root.shown !== null
+        color: "#a0a0a0"
+        style: Text.Outline
+        horizontalAlignment: Text.AlignRight
+        font.pixelSize: Math.max(12, root.height / 60)
+        text: root.shown ? root.shown.event.title + "\n" + (root.shown.replay ? "Time lapse: " : "Now: ")
+                           + new Date(root.shown.time).toLocaleString(Qt.locale("en_GB"), "d MMM yyyy, hh:mm") : ""
+    }
+
     // CTX: Hides loading and body changes, and carries the note at the start.
     // Used-by: tests/test_view.py::cover
-    // Invariant: last child of the root item; it has to paint over the picture, and the test finds it by position.
+    // Invariant: last child of the root item; it has to paint over the picture, and the test finds it by position
+    // (as well as caption, the child before it).
     // The note is its first child for the same reason.
     Rectangle {
         id: cover
