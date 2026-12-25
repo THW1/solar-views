@@ -1,0 +1,73 @@
+// === CONTEXT ===
+// Purpose:     Settings page, shown both in the desktop wallpaper dialog and for the lock screen.
+// Invariants:  Property names are cfg_<Key> with the keys of config/main.xml; Plasma binds them by name.
+// === END CONTEXT ===
+import QtQuick
+import QtQuick.Controls as QQC2
+import org.kde.kirigami as Kirigami
+import "../code/ephemeris.mjs" as Eph
+
+Kirigami.FormLayout {
+    id: root
+    twinFormLayouts: parentLayout
+    property alias formLayout: root
+
+    property alias cfg_TimeMode: timeMode.currentIndex
+    property alias cfg_View: view.currentIndex
+    property string cfg_Body
+    property alias cfg_TourMinutes: tour.value
+    property alias cfg_LookWest: west.checked
+    property alias cfg_CyclesPerDay: cycles.value
+    property alias cfg_MaxFps: fps.value
+    property alias cfg_RenderScale: scale.value
+
+    QQC2.ComboBox {
+        id: timeMode
+        Kirigami.FormData.label: "Time:"
+        model: ["Realistic (real time)", "Day rhythm (follows your clock)"]
+    }
+    QQC2.SpinBox {
+        id: cycles
+        Kirigami.FormData.label: "Local days per Earth day:"
+        enabled: timeMode.currentIndex === 1
+        from: 1; to: 24
+    }
+    QQC2.ComboBox {
+        id: view
+        Kirigami.FormData.label: "Viewpoint:"
+        model: ["On the surface", "Low orbit", "Hovering at a moon"]
+    }
+    QQC2.ComboBox {
+        id: body
+        readonly property var ids: Eph.bodiesFor(view.currentIndex).concat("tour")
+        Kirigami.FormData.label: "Body:"
+        model: ids.map(k => k === "tour" ? "Tour through all" : k[0].toUpperCase() + k.slice(1))
+        currentIndex: Math.max(0, ids.indexOf(ids.includes(root.cfg_Body) ? root.cfg_Body : "io"))
+        onActivated: index => {
+            root.cfg_Body = ids[index];
+            currentIndex = Qt.binding(() => Math.max(0, ids.indexOf(ids.includes(root.cfg_Body) ? root.cfg_Body : "io")));
+        }
+    }
+    QQC2.SpinBox {
+        id: tour
+        Kirigami.FormData.label: "Change body every (min):"
+        enabled: root.cfg_Body === "tour"
+        from: 1; to: 1440
+    }
+    QQC2.CheckBox {
+        id: west
+        Kirigami.FormData.label: "Surface view:"
+        text: "Look west (sunset side) instead of east"
+        enabled: view.currentIndex === 0
+    }
+    QQC2.SpinBox {
+        id: fps
+        Kirigami.FormData.label: "Maximum frames per second:"
+        from: 1; to: 60
+    }
+    QQC2.SpinBox {
+        id: scale
+        Kirigami.FormData.label: "Render resolution (%):"
+        from: 25; to: 200; stepSize: 25
+    }
+}

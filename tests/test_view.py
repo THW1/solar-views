@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+# === CONTEXT ===
+# Purpose:     Behaviour tests of SolarView.qml with a running clock.
+# Decisions:   Watches the state on every frame instead of comparing screenshots: the bugs of 0.1 were
+#              about order (maps not loaded yet, landscape captured too early), not about looks.
+# Constraints: Needs PySide6 and an OpenGL driver; software Mesa works.
+# === END CONTEXT ===
+import datetime as dt, pathlib, sys, time
+from PySide6.QtCore import QObject, QUrl, qInstallMessageHandler
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQuick import QQuickView
+
+messages = []
+qInstallMessageHandler(lambda t, c, m: messages.append(m))
+app = QGuiApplication(sys.argv[:1])
+qml = pathlib.Path(__file__).parent.parent / "package/contents/ui/SolarView.qml"
+
+def make(**props):
+    v = QQuickView(); v.setResizeMode(QQuickView.SizeRootObjectToView); v.resize(480, 270)
+    v.setInitialProperties(props); v.setSource(QUrl.fromLocalFile(str(qml))); v.show()
+    return v, v.rootObject()
+def wait(cond, sec=60):
+    end = time.time() + sec
+    while not cond() and time.time() < end: app.processEvents(); time.sleep(.002)
+    assert cond(), "timeout"
+def luminance(v):
+    im = v.grabWindow(); return [im.pixelColor(x, y).lightness() for x in range(0, 480, 8) for y in range(0, 270, 8)]
+
+# 1. Changing body or viewpoint: a new scene may only appear behind the closed cover, and must appear
+v, r = make(body="io", view=2)
+cover = r.childItems()[-1]
+wait(lambda: r.property("ready") and cover.opacity() == 0)
+seen = []
+def check():
+    now = (r.property("shownBody"), r.property("shownView"))
+    if seen and now != seen[-1]: assert cover.opacity() == 1, f"{now} appeared at cover {cover.opacity()}"
+    if not seen or now != seen[-1]: seen.append(now)
+    if not r.property("ready"): assert cover.opacity() > 0 or r.property("changing"), "maps missing, cover open"
+for body, view in [("titan", 2), ("titan", 0), ("saturn", 1), ("ganymede", 1)]:
+    r.setProperty("body", body); r.setProperty("view", view)
+    def done(): check(); return r.property("ready") and cover.opacity() == 0 and r.property("shownBody") == body
+    wait(done)
+assert seen == [("io", 2), ("titan", 2), ("titan", 0), ("saturn", 1), ("ganymede", 1)], seen
+# 2. Changing the mind while the cover closes must end at the last choice
+r.setProperty("body", "io"); app.processEvents(); r.setProperty("body", "callisto")
+wait(lambda: r.property("ready") and cover.opacity() == 0)
+assert r.property("shownBody") == "callisto"
+v.close()
+print("body changes ok")
+
+# 3. The landscape is there right after start, whatever came before
+noon = dt.datetime(2026, 12, 24, 14).timestamp()*1000
+for body in ["io", "mimas", "europa"]:
+    v, r = make(body=body, view=0, fixedTime=noon); wait(lambda: r.property("ready")); v.grabWindow()
+    lum = luminance(v); rows = 34
+    ground = [l for i, l in enumerate(lum) if i % rows > rows*0.8]
+    assert sum(ground)/len(ground) > 60, (body, sum(ground)/len(ground))
+    v.close()
+print("landscape ok")
+# 4. No mountain may reach the rows left out of the ground map
+import itertools
+from PySide6.QtGui import QImage
+for (w, h), body, west in itertools.product([(960, 270), (480, 300), (300, 480)], ["io", "europa", "ganymede", "callisto", "titan", "enceladus", "mimas", "iapetus"], [True, False]):
+    pics = []
+    for part in [1.0, 0.62]:
+        v = QQuickView(); v.setResizeMode(QQuickView.SizeRootObjectToView); v.resize(w, h)
+        v.setInitialProperties(dict(body=body, view=0, lookWest=west, fixedTime=noon, groundPart=part)); v.setSource(QUrl.fromLocalFile(str(qml))); v.show()
+        wait(lambda: v.rootObject().property("ready")); v.grabWindow(); pics.append(v.grabWindow().convertToFormat(QImage.Format.Format_RGB32)); v.close()
+    top = range(0, int(h*0.38), 2)
+    worst = max(abs(pics[0].pixelColor(x, y).lightness() - pics[1].pixelColor(x, y).lightness()) for y in top for x in range(0, w, 3))
+    assert worst <= 3, f"{body} west={west} {w}x{h}: ground cut off (difference {worst})"
+print("ground map covers all landscapes")
+bad = [m for m in messages if "QML" in m or "Error" in m or "shader" in m.lower() or "loop" in m]
+assert not bad, bad
+print("no QML or shader messages")

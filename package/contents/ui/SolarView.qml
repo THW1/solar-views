@@ -1,0 +1,178 @@
+// === CONTEXT ===
+// Purpose:     The picture itself: asks ephemeris.mjs where things are and feeds the shaders.
+// Decisions:   Plain QtQuick without Plasma imports, so the tests can load it outside Plasma.
+//              A timer redraws only when the image has moved by about a third of a pixel. Rejected:
+//              animating every display frame - the slow views would burn GPU time for nothing.
+//              The result is always kept in a layer. Qt Quick redraws the whole window when anything in
+//              it changes (cursor blink in the lock screen, a widget); without the layer every such
+//              repaint ran the full shader again.
+//              Body changes happen behind a black cover, so half-loaded maps are never visible.
+//              The tour position is derived from the clock, so all monitors and the lock screen agree.
+// Constraints: ShaderEffect maps uniforms by property name; names must equal those in the shaders.
+// Invariants:  stars.png needs smooth: false and mipmap: false (data texture).
+//              Properties of the items bake and ground must not change with time: their maps re-render
+//              on every change, and that is the expensive part.
+// Tests:       tests/test_view.py, tests/bench.py, tests/render.py
+// === END CONTEXT ===
+import QtQuick
+import QtQuick.Window
+import "../code/ephemeris.mjs" as Eph
+
+Item {
+    id: root
+    property int view: 0
+    property string body: "io"
+    property bool dayRhythm: true
+    property bool lookWest: true
+    property int cyclesPerDay: 1
+    property int tourMinutes: 60
+    property int maxFps: 15
+    property real renderScale: 1.0
+    property double fixedTime: 0        // ms since epoch; > 0 freezes the clock (tests)
+
+    // What is on screen now; follows view/body once the cover is closed
+    property int shownView: 0
+    property string shownBody: ""
+    property bool changing: false
+    property int planetMapWidth: 1024
+    property var s: null
+    readonly property bool ready: s !== null && !changing && [planetImg, bodyImg, ringImg, moonImg, starImg]
+                                      .every(i => i.status === Image.Ready || String(i.source) === "")
+    readonly property size px: Qt.size(Math.max(1, Math.round(width * Screen.devicePixelRatio * renderScale)),
+                                       Math.max(1, Math.round(height * Screen.devicePixelRatio * renderScale)))
+
+    function refresh() {
+        if (width < 1 || height < 1) return;
+        const now = fixedTime > 0 ? new Date(fixedTime) : new Date();
+        const all = Eph.bodiesFor(view);
+        const b = body === "tour" ? all[Math.floor(now.getTime() / 60000 / tourMinutes) % all.length]
+                                  : all.includes(body) ? body : "io";
+        const fresh = cover.opacity === 1 && (b !== shownBody || view !== shownView);
+        if (fresh) { shownBody = b; shownView = view; }
+        s = Eph.scene(now, { body: shownBody, view: shownView, dayRhythm: dayRhythm, west: lookWest, cyclesPerDay: cyclesPerDay }, width / height);
+        // Only as much of the planet map as the planet fills on screen; grows, but shrinks only on a change
+        const need = Math.PI * s.planetSize * px.height, w = need > 2048 ? 4096 : need > 1024 ? 2048 : 1024;
+        if (fresh || w > planetMapWidth) planetMapWidth = w;
+        const pxPerSecond = s.rate * px.height / (2 * s.cam.tanV);
+        timer.interval = Math.min(3000, Math.max(1000 / maxFps, 333 / pxPerSecond));
+        changing = b !== shownBody || view !== shownView;       // last: may close the cover and re-enter
+    }
+    function v4(a, w) { return Qt.vector4d(a[0], a[1], a[2], w); }
+    function moon(i) { return s && i < s.moons.length ? v4(s.moons[i], s.moons[i][3]) : Qt.vector4d(0, 0, 0, 0); }
+
+    onViewChanged: refresh()
+    onBodyChanged: refresh()
+    onDayRhythmChanged: refresh()
+    onLookWestChanged: refresh()
+    onCyclesPerDayChanged: refresh()
+    onTourMinutesChanged: refresh()
+    onFixedTimeChanged: refresh()
+    onPxChanged: refresh()
+    Component.onCompleted: refresh()
+    Timer { id: timer; running: root.visible && root.fixedTime <= 0; repeat: true; onTriggered: root.refresh() }
+
+    component Map: Image { visible: false; asynchronous: true; mipmap: true }
+    Map { id: planetImg; source: root.s ? "../images/" + root.s.planet + ".jpg" : ""; sourceSize.width: root.planetMapWidth }
+    Map { id: bodyImg; source: root.shownView !== 0 && root.terrain > 0 ? "../images/" + root.shownBody + ".jpg" : "" }
+    Map { id: moonImg; source: root.s ? "../images/" + root.s.planet + "-moons.jpg" : "" }
+    Map { id: ringImg; source: root.s && root.s.planet === "saturn" ? "../images/rings.png" : ""; mipmap: false }
+    Map { id: starImg; source: "../images/stars.png"; mipmap: false; smooth: false }
+
+    readonly property int terrain: shownBody in Eph.MOONS ? Eph.MOONS[shownBody].terrain : 0
+    readonly property bool onGround: shownView === 0 && terrain > 0
+    readonly property real bodyRadius: terrain > 0 ? Eph.MOONS[shownBody].r * 1000 : 0
+
+    // Pass 1: terrain heights, once per body
+    ShaderEffect {
+        id: bake
+        width: 1024; height: 1024
+        visible: false
+        blending: false
+        property real terrainType: root.terrain
+        fragmentShader: "../shaders/bake.frag.qsb"
+    }
+    // live: true re-renders only when the source item changes. Rejected: live: false + scheduleUpdate(),
+    // which could capture the item before its shader had loaded and left a flat landscape.
+    component Baked: ShaderEffectSource { width: 1; height: 1; visible: false; format: ShaderEffectSource.RGBA32F; live: true }
+    Baked { id: heightMap; sourceItem: root.onGround ? bake : null; textureSize: Qt.size(1024, 1024); smooth: true }
+
+    // The top rows show sky only; leaving them out saves 38 % of the largest texture. Whole rows, so
+    // that both passes share one pixel grid.
+    property real groundPart: 0.62
+    readonly property int groundRows: Math.max(1, Math.round(px.height * groundPart))
+    readonly property real groundTop: 1 - groundRows / px.height
+    // Pass 2: visible ground, once per body, direction and size
+    ShaderEffect {
+        id: ground
+        width: root.width; height: root.height
+        visible: false
+        blending: false
+        readonly property var g: root.onGround ? Eph.groundCamera({ view: 0, body: root.shownBody, west: root.lookWest }, width / Math.max(1, height)) : null
+        property var heightTex: heightMap
+        property vector4d gRight: g ? root.v4(g.right, g.tanV) : Qt.vector4d(1, 0, 0, 1)
+        property vector4d gUp: g ? root.v4(g.up, width / height) : Qt.vector4d(0, 0, 1, 1)
+        property vector4d gFwd: g ? root.v4(g.fwd, root.px.height) : Qt.vector4d(0, 1, 0, 1)
+        property vector4d gInfo: Qt.vector4d(root.terrain, root.bodyRadius, root.groundTop, 0)
+        fragmentShader: "../shaders/ground.frag.qsb"
+    }
+    Baked { id: groundMap; sourceItem: root.onGround ? ground : null; textureSize: Qt.size(root.px.width, root.groundRows); smooth: false }
+
+    // Pass 3: light and sky, on every tick
+    ShaderEffect {
+        id: fx
+        anchors.fill: parent
+        blending: false
+        layer.enabled: true
+        layer.smooth: true
+        layer.textureSize: root.px
+
+        readonly property var c: root.s
+        readonly property var zero: [0, 0, 0]
+        property var planetTex: planetImg
+        property var bodyTex: bodyImg
+        property var ringTex: ringImg
+        property var moonTex: moonImg
+        property var starTex: starImg
+        property var heightTex: heightMap
+        property var groundTex: groundMap
+        readonly property var starM: c ? Eph.starFrame(c.planet) : [zero, zero, zero]
+
+        property vector4d camRight: c ? root.v4(c.cam.right, c.cam.tanV) : Qt.vector4d(1, 0, 0, 1)
+        property vector4d camUp: c ? root.v4(c.cam.up, width / height) : Qt.vector4d(0, 1, 0, 1)
+        property vector4d camFwd: c ? root.v4(c.cam.fwd, root.px.height) : Qt.vector4d(0, 0, 1, 1)
+        property vector4d sun: c ? root.v4(c.sun, c.sunRad) : Qt.vector4d(1, 0, 0, 0)
+        property vector4d planetPos: c ? root.v4(c.planetPos, c.flat) : Qt.vector4d(9, 0, 0, 0)
+        property vector4d planetInfo: c ? Qt.vector4d(c.spin, c.planet === "saturn" ? 1 : 0, c.sunVis, c.eclipse) : Qt.vector4d(0, 0, 0, 0)
+        property vector4d bodyPos: c ? root.v4(c.bodyPos, root.shownView) : Qt.vector4d(9, 0, 0, 0)
+        property vector4d bodyInfo: c ? Qt.vector4d(root.terrain, c.shine, c.elev, root.dayRhythm ? 1 : 0) : Qt.vector4d(0, 0, 0, 0)
+        property vector4d axX: root.v4(c ? c.bodyAxes[0] : zero, root.bodyRadius)
+        property vector4d axY: root.v4(c ? c.bodyAxes[1] : zero, root.groundTop)
+        property vector4d axZ: root.v4(c ? c.bodyAxes[2] : zero, 0)
+        property vector4d locE: root.v4(c ? c.local[0] : zero, 0)
+        property vector4d locN: root.v4(c ? c.local[1] : zero, 0)
+        property vector4d locU: root.v4(c ? c.local[2] : zero, 0)
+        // starFrame rows are the world axes in ICRF, which is what the shader sums over
+        property vector4d starX: root.v4(starM[0], 0)
+        property vector4d starY: root.v4(starM[1], 0)
+        property vector4d starZ: root.v4(starM[2], 0)
+        property vector4d moon0: root.moon(0)
+        property vector4d moon1: root.moon(1)
+        property vector4d moon2: root.moon(2)
+        property vector4d moon3: root.moon(3)
+        property vector4d moon4: root.moon(4)
+        property vector4d moon5: root.moon(5)
+        property vector4d moon6: root.moon(6)
+
+        fragmentShader: "../shaders/view.frag.qsb"
+    }
+
+    Rectangle {
+        id: cover
+        anchors.fill: parent
+        color: "black"
+        opacity: root.ready ? 0 : 1
+        visible: opacity > 0
+        Behavior on opacity { enabled: root.fixedTime <= 0; NumberAnimation { duration: 700 } }
+        onOpacityChanged: if (opacity === 1 && root.changing) root.refresh()
+    }
+}
