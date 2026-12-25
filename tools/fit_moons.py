@@ -2,7 +2,7 @@
 # === CONTEXT ===
 # Purpose:     Compress satellite theories - ELP2000-82B (Moon), Lainey (Mars), L1.2 (Jupiter),
 #              TASS 1.7 (Saturn), GUST86 (Uranus) - into a small table of mean elements plus a few
-#              periodic terms, for contents/code/moons.mjs. Triton is fitted to JPL Horizons vectors.
+#              periodic terms, for package/contents/code/moons.mjs. Triton is fitted to JPL Horizons vectors.
 # Decisions:   Fitted table instead of shipping the theories: the lock screen should load little JS,
 #              and a wallpaper needs ~0.1 deg, not arc-seconds.
 #              Fitted in equinoctial elements, because e and i are near zero for most moons and
@@ -12,8 +12,11 @@
 #              more than a degree within weeks.
 # Constraints: Needs ref.so built from Stellarium's sources (see README, "Rebuilding").
 # Usage:       fit_moons.py ref.so [names...]   prints lines for moons.mjs
-# Invariants:  Frame must match ephemeris.js: x = ascending node of the planet equator on the
+# Invariants:  Frame must match ephemeris.mjs: x = ascending node of the planet equator on the
 #              ICRF equator, z = planet north pole. Time unit: days from J2000 (TT).
+#              tests/dump_reference.py executes this file up to the definition of equinoctial(): the
+#              library, frames, MOONS and states() must stay above it, the fit itself below it.
+# Related:     reads tests/horizons.json (Triton).
 # Tests:       tests/test_ephemeris.mjs compares the JS result with the same theories and with Horizons.
 # Limitations: Fitted over 2025-2060. Outside this span errors grow slowly.
 # === END CONTEXT ===

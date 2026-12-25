@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # === CONTEXT ===
-# Purpose:     Render SolarView.qml offscreen to PNG at given local times; also prints frame times.
+# Purpose:     Render SolarView.qml to PNG or JPEG at given local times; also prints frame times.
 # Constraints: Needs PySide6 and an OpenGL driver (software Mesa is enough, just slow).
 # Usage:       render.py out.png WxH view body rhythm|real 2026-12-24T17:30 [west|east] [scale]
 #              Several jobs: separate them with "--".
+# Related:     called by examples/render.sh (argument order)
 # === END CONTEXT ===
 import datetime as dt, pathlib, sys, time
 from PySide6.QtCore import QUrl, QTimer, qInstallMessageHandler

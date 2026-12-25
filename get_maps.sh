@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # === CONTEXT ===
 # Purpose:     Download the planet, moon and star data and build package/contents/images.
-# Decisions:   The maps are not in this repository: several have no stated licence and the others are
-#              CC BY / CC BY-SA, so they cannot be offered under MIT. Each user fetches them instead.
+# Decisions:   The maps are not in this repository: several have no stated licence and most others are
+#              CC BY, CC BY-SA or CC BY-NC-SA, so they cannot be offered under MIT (table in README.md). Each user fetches them instead.
 #              Pinned commits, so that a change upstream cannot alter or break the result.
 # Constraints: Needs git, python3 with numpy and Pillow, and network access. Run once before installing.
 # Related:     calls tools/make_textures.py

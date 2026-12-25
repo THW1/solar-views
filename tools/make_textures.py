@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # === CONTEXT ===
-# Purpose:     Build contents/images from CelestiaContent (maps) and HYG v4.1 (stars).
+# Purpose:     Build package/contents/images from CelestiaContent (maps) and HYG v4.1 (stars).
 # Decisions:   Stars are a data texture (one star per 1.4 deg cell: sub-cell position, brightness,
 #              colour) rather than a picture, so they stay sharp points on a 4K screen.
 #              Small sky moons share one atlas per planet to save samplers in the shader.

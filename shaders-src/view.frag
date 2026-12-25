@@ -16,7 +16,8 @@
 // Invariants:  Uniform names equal the QML properties in ui/SolarView.qml. Lengths are planet radii
 //              except bodyPos (radii of the viewed body) and terrain (metres).
 //              Moon maps: centre = planet-facing side, east to the right.
-// Related:     terrain.glsl; bake.frag; ground.frag; contents/code/ephemeris.mjs::scene supplies the geometry.
+// Related:     shaders-src/terrain.glsl, bake.frag, ground.frag; package/contents/code/ephemeris.mjs::scene
+//              supplies the geometry, its PLANETS table the looks (shine, haze, rings, extra).
 // Limitations: Brightness is staged: night ground, stars and planetshine are lifted above
 //              photographic values, otherwise half of every cycle would be a black screen.
 // === END CONTEXT ===

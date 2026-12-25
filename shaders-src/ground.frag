@@ -8,7 +8,8 @@
 // Constraints: Output must be RGBA32F: colour is packed as a 24-bit integer, which a half float cannot hold.
 // Invariants:  Same pixel grid as view.frag's target minus the top rows (sky only), read back without filtering.
 //              Uniforms must not depend on time, or this expensive pass runs on every tick.
-// Related:     ephemeris.mjs::groundCamera, bake.frag, view.frag::surface
+// Related:     package/contents/code/ephemeris.mjs::groundCamera, shaders-src/bake.frag,
+//              shaders-src/view.frag::surface
 // === END CONTEXT ===
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;             // normal.xy, distance (m, -1 = sky), packed colour

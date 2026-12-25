@@ -3,6 +3,8 @@
 # Purpose:     Behaviour tests of SolarView.qml with a running clock.
 # Decisions:   Watches the state on every frame instead of comparing screenshots: the bugs of 0.1 were
 #              about order (maps not loaded yet, landscape captured too early), not about looks.
+#              Also proves that no mountain reaches the rows that SolarView.qml::groundPart leaves out;
+#              new or higher terrain has to pass this.
 # Constraints: Needs PySide6 and an OpenGL driver; software Mesa works.
 # === END CONTEXT ===
 import datetime as dt, pathlib, sys, time

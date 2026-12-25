@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # === CONTEXT ===
 # Purpose:  Dump reference moon positions (planet-equator frame, km) for tests/test_ephemeris.mjs.
-# Related:  imports frames and moon list from tools/fit_moons.py (which reads ref.so from argv[1]).
+# Related:  executes the part of tools/fit_moons.py above "def equinoctial" (frames, moon list; reads
+#           ref.so from argv[1]). Importing it instead would start the fit.
 # === END CONTEXT ===
 import json, pathlib, sys
 import numpy as np
