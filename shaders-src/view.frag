@@ -22,7 +22,9 @@
 //              supplies the geometry, its PLANETS table the looks (shine, haze, rings, extra).
 // Limitations: Io's vents all erupt at once and all the time; in reality most rest for years.
 //              Brightness is staged: night ground, stars and planetshine are lifted above
-//              photographic values, otherwise half of every cycle would be a black screen.
+//              photographic values, otherwise half of every cycle would be a black screen. The setting
+//              "Brighter" lifts them further; its faint light from one side is invented, because even
+//              light from everywhere leaves the hills flat. The lander is invented as well, its lamp casts no shadows.
 // === END CONTEXT ===
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -43,7 +45,8 @@ layout(std140, binding = 0) uniform buf {
     vec4 axX; vec4 axY; vec4 axZ;           // body axes; axX.w = radius of the viewed body (m),
                                             // axY.w = part of the picture above the ground map,
                                             // axZ.w = radius of the viewed body in planet radii
-    vec4 locE; vec4 locN; vec4 locU;        // observer's east, north, up; locE.w = height of the eye (m)
+    vec4 locE; vec4 locN; vec4 locU;        // observer's east, north, up; locE.w = height of the eye (m),
+                                            // locN.w 1 = brighter nights, locU.w 1 = lander
     vec4 starX; vec4 starY; vec4 starZ;     // world axes in ICRF
     vec4 live0; vec4 live1; vec4 live2;     // what moves on the viewed body, see ephemeris.mjs::alive
     vec4 moon0; vec4 moon1; vec4 moon2; vec4 moon3; vec4 moon4; vec4 moon5; vec4 moon6;  // w = radius, negative = shadow only
@@ -62,6 +65,8 @@ float pix;                                           // angular size of a pixel
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 
 int terrain() { return int(bodyInfo.x + 0.5); }
+// Night in the brighter setting: 0 by day or with the natural setting, 1 at night or when the Sun is eclipsed; up = Sun height
+float brighter(float up) { return locN.w*(1.0 - planetInfo.w*smoothstep(-0.12, 0.05, up)); }
 
 #include "terrain.glsl"
 // ---------- sky ----------
@@ -81,12 +86,12 @@ vec3 stars(vec3 rd) {
         col = lin(texelFetch(starTex, id + ivec2(256, 0), 0).rgb) * m * 2.2*exp(-d*d/(r*r));
     }
     // Milky Way: glow along the galactic equator, brighter towards the centre; weaker in a telephoto
-    // view, where it would look like fog
+    // view, where it would look like fog, and lifted less than the stars in brighter nights for the same reason
     vec3 g = vec3(dot(e, vec3(-0.0549,-0.8734,-0.4838)), dot(e, vec3(0.4941,-0.4448,0.7470)), dot(e, vec3(-0.8677,-0.1981,0.4560)));
     float n = noise3(g*7.0)*0.6 + noise3(g*19.0)*0.3 + noise3(g*43.0)*0.15;
     float band = exp(-pow(g.z/(0.13 + 0.09*sat(g.x)), 2.0))*(0.35 + 0.65*sat(0.5 + 0.5*g.x));
     float dust = smoothstep(0.45, 0.75, n + 0.25*exp(-pow(g.z/0.035, 2.0)));
-    return col + vec3(0.030,0.029,0.034)*clamp(3.0*camRight.w, 0.25, 1.0)*band*(0.3 + n)*(1.0 - 0.75*dust);
+    return col + vec3(0.030,0.029,0.034)*(1.0 - 0.5*brighter(bodyInfo.z))*clamp(3.0*camRight.w, 0.25, 1.0)*band*(0.3 + n)*(1.0 - 0.75*dust);
 }
 
 // CTX: Reads the prefiltered ring profile; the texture layout is a contract with the script that builds it.
@@ -158,7 +163,7 @@ vec4 planet(vec3 rd, out float t) {
     float l = pow(sat((ndl + 0.02)/1.02), 0.85) * lightAt(p, true) * mix(gas ? 0.62 : 0.92, 1.0, pow(mu, 0.45));
     vec3 pc = p + planetPos.xyz;
     l *= moonShadow(pc, moon0)*moonShadow(pc, moon1)*moonShadow(pc, moon2)*moonShadow(pc, moon3)*moonShadow(pc, moon4)*moonShadow(pc, moon5)*moonShadow(pc, moon6);
-    c = c*l*1.25 + c*0.0013;
+    c = c*l*1.25 + c*(0.0013 + (terrain() == 0 ? 0.012*locN.w : 0.0));        // in a moon's sky it stays natural
     if (ringInfo.z > 0.5) c += 0.55*lin(textureLod(extraTex, uv, log2(max(footprint*float(textureSize(extraTex, 0).x)/(2.0*PI), 1.0))).rgb)*smoothstep(0.02, -0.12, ndl);
     if (haze.w > 0.0) c = mix(c, haze.rgb*smoothstep(-0.12, 0.5, ndl)*lightAt(p, true), 0.65*pow(1.0 - mu, 3.0));
     // Sun behind the planet: refracted light glows along the limb
@@ -274,11 +279,11 @@ vec4 bodyGlobe(vec3 rd, float shineLevel) {
     float free = lightAt((bodyPos.xyz + n)*axZ.w - planetPos.xyz, false); l *= free;
     vec3 pd = normalize(planetPos.xyz);
     vec3 red = vec3(0.95,0.26,0.07)*0.14*ringInfo.w*(1.0 - free)*sat(dot(nn, sun.xyz));
-    vec3 col = c*(1.35*l + red + shine.rgb*shineLevel*sat(dot(nn, pd)) + 0.0014);
+    vec3 col = c*(1.35*l + red + shine.rgb*shineLevel*sat(dot(nn, pd)) + 0.0014 + 0.012*locN.w);
     if (T == 5) {
         float haze = 1.0 - exp(-(bodyInfo.w > 0.5 ? 0.45 : 1.5)/max(mu, 0.12));
         float hl = smoothstep(-0.22, 0.9, ndl)*1.05 + 0.25*pow(sat(dot(rd, sun.xyz)), 8.0)*(1.0 - mu);
-        col = mix(c*2.2*l, vec3(0.80,0.44,0.13)*hl*planetInfo.w, haze);
+        col = mix(c*2.2*l, vec3(0.80,0.44,0.13)*(hl*planetInfo.w + 0.03*locN.w), haze);
     }
     float cov = smoothstep(-edge, edge, 1.0 - r);
     return mix(halo, vec4(col, 1.0), cov);
@@ -332,7 +337,7 @@ vec4 shapeGlobe(vec3 rd, float shineLevel, out float t) {
     l *= lightAt((bodyPos.xyz + axX.xyz*p.x + axY.xyz*p.y + axZ.xyz*p.z)*axZ.w - planetPos.xyz, false);
     float gas = terrain() == 18 ? 0.018*live0.x : 0.0;                                       // glowing gas brightens the night side
     vec3 pl = planetPos.w < 0.0 ? vec3(0.0) : toBody(normalize(planetPos.xyz));
-    return vec4(c*(1.35*l + shine.rgb*shineLevel*sat(dot(nn, pl)) + gas*(0.6 + 0.4*dot(nn, s)) + 0.004), 1.0)*cov;
+    return vec4(c*(1.35*l + shine.rgb*shineLevel*sat(dot(nn, pl)) + gas*(0.6 + 0.4*dot(nn, s)) + 0.004 + 0.012*locN.w), 1.0)*cov;
 }
 // Gas and dust of an active comet: a glow around the nucleus, longer away from the Sun, and jets from the sunlit side
 vec3 coma(vec3 rd, float tMax) {
@@ -469,22 +474,65 @@ void devils(inout vec3 c, vec3 d, float far, vec3 s) {
     float l = smoothstep(-0.05, 0.5, s.z);
     dustDevil(c, d, live0, far, s, l); dustDevil(c, d, live1, far, s, l); dustDevil(c, d, live2, far, s, l);
 }
+// ---------- lander ----------
+vec3 local(vec3 v) { return vec3(dot(v, locE.xyz), dot(v, locN.xyz), dot(v, locU.xyz)); }
+// CTX: Where the lander stands, in metres from the eye: on the ground seen at a fixed spot of the picture.
+// Rejected: a fixed distance - on flat ground that lies below the edge of the picture.
+vec3 landerFoot() {
+    vec2 spot = vec2(0.69, 0.86); if (groundAt(spot).z < 0.0) spot.y = 0.94;                    // the comet's horizon is lower
+    vec2 q = (spot*2.0 - 1.0)*vec2(camUp.w, -1.0)*camRight.w;
+    return local(normalize(camFwd.xyz + q.x*camRight.xyz + q.y*camUp.xyz))*groundAt(spot).z;
+}
+// Metres per unit of its shape: smaller where the ground is close, or it would tower over the comet's boulders
+float landerSize(vec3 foot) { return min(length(foot)/60.0, 1.0); }
+const vec3 LAMP = vec3(0.0, 0.0, 5.2), LAMP_COLOUR = vec3(1.0, 0.72, 0.38);
+float rod(vec3 p, vec3 a, vec3 b, float r) { p -= a; b -= a; return length(p - b*sat(dot(p, b)/dot(b, b))) - r; }
+// Distance to the lander, p from its foot, all in its own units; thin = least radius, so that rods do not break up far away
+float landerAt(vec3 p, float thin) {
+    p.xy = vec2(0.88*p.x - 0.47*p.y, 0.47*p.x + 0.88*p.y); vec3 a = vec3(abs(p.xy), p.z);
+    float y = length(max(abs(p - vec3(0.0, 0.0, 2.0)) - vec3(1.0, 1.0, 0.5), 0.0)) - 0.2;      // body
+    y = min(y, rod(a, vec3(1.0, 1.0, 2.0), vec3(2.3, 2.3, -0.6), max(0.10, thin)));            // legs, a little into the ground
+    return min(y, rod(p, vec3(0.0, 0.0, 2.5), LAMP, max(0.07, thin)));                         // mast
+}
+// Along a ray from o (seen from its foot): distance, or -1 for a miss
+float landerHit(vec3 o, vec3 d, float thin) {
+    vec3 m = o - vec3(0.0, 0.0, 2.4); float b = dot(m, d), h = b*b - dot(m, m) + 14.0; if (h < 0.0 || b > sqrt(h)) return -1.0;
+    float t = max(-b - sqrt(h), 0.0), end = -b + sqrt(h);
+    for (int i = 0; i < 48 && t < end; i++) { float y = landerAt(o + d*t, thin); if (y < 0.02) return t; t += y; }
+    return -1.0;
+}
+// Puts the lander and the glow of its lamp into the picture; t = distance of the ground, < 0 = sky
+vec3 lander(vec3 c, vec3 rd, float t) {
+    vec3 d = local(rd), s = local(sun.xyz), F = landerFoot(); float size = landerSize(F); F /= size; t /= size;
+    vec3 L = F + LAMP; float D = length(L), thin = 0.6*pix*D;
+    float on = 1.0 - planetInfo.w*smoothstep(-0.10, 0.0, s.z), hit = landerHit(-F, d, thin);
+    if (hit > 0.0 && (t < 0.0 || hit < t)) {
+        vec3 p = d*hit - F; vec2 e = vec2(0.05, 0.0); float y = landerAt(p, thin);
+        vec3 n = normalize(vec3(landerAt(p + e.xyy, thin), landerAt(p + e.yxy, thin), landerAt(p + e.yyx, thin)) - y);
+        vec3 alb = p.z > 1.2 && p.z < 2.75 && length(p.xy) < 1.75 ? vec3(0.62,0.42,0.16) : vec3(0.45), v = LAMP - p;
+        float l = sat(dot(n, s))*planetInfo.z*(landerHit(p + n*0.1, s, 0.0) < 0.0 ? 1.0 : 0.0);
+        c = alb*(1.3*l + 0.004 + (0.10 + 0.10*n.z)*smoothstep(-0.05, 0.3, s.z) + 0.03*brighter(s.z) + LAMP_COLOUR*on*0.9*sat(dot(n, normalize(v)) + 0.15));
+    }
+    if (t > 0.0 && t < D*0.9) return c;
+    float a = length(cross(d, L/D)), u = max(pix, camRight.w/600.0);
+    return mix(c, vec3(0.8), exp(-a*a/(4.0*u*u))*(1.0 - on)) + LAMP_COLOUR*on*(3.0*exp(-a*a/(5.0*u*u)) + 0.10*exp(-a/(14.0*u)));
+}
 vec3 surface(vec3 rd, float starLevel, float shineLevel) {
-    vec3 d = vec3(dot(rd, locE.xyz), dot(rd, locN.xyz), dot(rd, locU.xyz));
-    vec3 s = vec3(dot(sun.xyz, locE.xyz), dot(sun.xyz, locN.xyz), dot(sun.xyz, locU.xyz));
+    vec3 d = local(rd), s = local(sun.xyz);
     vec3 pd = normalize(planetPos.xyz), pl = vec3(dot(pd, locE.xyz), dot(pd, locN.xyz), dot(pd, locU.xyz));
+    float up = brighter(s.z);
     bool titan = terrain() == 5; float vis = planetInfo.z, ecl = planetInfo.w;
 
     vec4 G = groundAt(qt_TexCoord0); float t = G.z;
 
     float hazeDay = smoothstep(-0.30, 0.5, s.z)*ecl;
-    vec3 haze = vec3(0.86,0.47,0.15)*(0.85*hazeDay + 0.012) * (1.0 + 0.7*pow(sat(dot(d, s)), 5.0)) * mix(1.12, 0.75, sat(d.z*2.0));
+    vec3 haze = vec3(0.86,0.47,0.15)*(0.85*hazeDay + 0.012 + 0.020*up) * (1.0 + 0.7*pow(sat(dot(d, s)), 5.0)) * mix(1.12, 0.75, sat(d.z*2.0));
     float glare = titan || vis <= 0.0 ? 0.0 : vis*sunAboveHills();
     bool mars = terrain() == 10;
     if (t < 0.0) {
         vec3 c = sky(rd, starLevel);
         if (mars) {
-            c = c*exp(-0.35/max(d.z + 0.05, 0.05)) + marsSky(d, s);
+            c = c*exp(-mix(0.35, 0.12, up)/max(d.z + 0.05, 0.05)) + marsSky(d, s);
             devils(c, d, t, s);
             return c + sunGlow(rd)*glare*mix(vec3(0.55,0.75,1.0), vec3(1.0), sat(s.z*3.0))*0.7;
         }
@@ -494,6 +542,7 @@ vec3 surface(vec3 rd, float starLevel, float shineLevel) {
         if (titan) c = c*(bodyInfo.w > 0.5 ? 0.30 : 0.0) + haze;    // real haze is opaque; thinned only in day rhythm
         return c;
     }
+    vec3 foot = locU.w > 0.5 ? landerFoot() : vec3(1.0); float size = landerSize(foot);
     uint k = uint(G.w); vec3 alb = vec3(k & 255u, k >> 8u & 255u, k >> 16u)/255.0; alb *= alb;
     vec3 n = vec3(G.xy, sqrt(max(1.0 - dot(G.xy, G.xy), 0.0)));
 
@@ -507,10 +556,12 @@ vec3 surface(vec3 rd, float starLevel, float shineLevel) {
             q += clamp(k*0.6, 1.0 + q*0.022, 700.0 + q*0.022); if (q > 45000.0) break;
         }
         sh = smoothstep(0.0, 1.0, sat(sh));
+        if (locU.w > 0.5 && landerHit((d*t - foot)/size + vec3(0.0, 0.0, 0.05), s, 0.0) >= 0.0) sh = 0.0;
     }
     // Rough, dusty ground: flatter than Lambert, so a high Sun does not wash out into a disc
     float l = pow(sat(dot(n, s)), 0.8)*sh*vis;
     vec3 c = alb*(1.30*l*vec3(1.0,0.97,0.93) + shine.rgb*shineLevel*sat(dot(n, pl)) + (0.004 + 0.016*sat(s.z + 0.05)*ecl)*(0.5 + 0.5*n.z));
+    c += alb*up*0.050*vec3(0.80,0.90,1.10)*(0.25 + sat(dot(n, normalize(vec3(0.6, 0.35, 0.45)))));
     // Moon inside Earth's shadow: all sunrises and sunsets of Earth shine on it at once
     c += alb*vec3(0.95,0.26,0.07)*0.45*ringInfo.w*(1.0 - ecl)*sat(dot(n, pl));
     if (mars) {
@@ -519,8 +570,12 @@ vec3 surface(vec3 rd, float starLevel, float shineLevel) {
         devils(c, d, t, s);
     }
     if (titan) {
-        c = alb*vec3(1.0,0.66,0.34)*1.5*(hazeDay*(0.45 + 0.55*n.z) + 0.02);
+        c = alb*vec3(1.0,0.66,0.34)*1.5*(hazeDay*(0.45 + 0.55*n.z) + 0.02 + 0.03*up);
         c = mix(haze, c, exp(-t/9000.0));
+    }
+    if (locU.w > 0.5) {
+        vec3 v = LAMP - (d*t - foot)/size; float q = dot(v, v);
+        c += alb*LAMP_COLOUR*(1.0 - ecl*smoothstep(-0.10, 0.0, s.z))*500.0/(q + 60.0)*sat(0.9*dot(n, v)/sqrt(q) + 0.1);
     }
     return c + sunGlow(rd)*glare*0.05;
 }
@@ -534,9 +589,10 @@ void main() {
     bool mars = terrain() == 10;
     float day = planetInfo.z*smoothstep(-0.02, 0.25, bodyInfo.z);
     float starLevel = mix(1.0, rhythm && !mars ? 0.45 : 0.06, day);
+    starLevel *= 1.0 + 4.0*locN.w*(1.0 - day);
     float shineLevel = sqrt(bodyInfo.y)*(rhythm ? 1.9 : 0.75);  // root: also distant planets give some light
     vec3 c;
-    if (bodyPos.w < 0.5) c = surface(rd, starLevel, shineLevel);
+    if (bodyPos.w < 0.5) { c = surface(rd, starLevel, shineLevel); if (locU.w > 0.5) c = lander(c, rd, groundAt(qt_TexCoord0).z); }
     else {
         c = sky(rd, starLevel);
         if (shaped()) {

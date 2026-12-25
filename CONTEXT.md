@@ -58,6 +58,7 @@ Couplings that no import shows:
 - tools/fit_moons.py::frame → package/contents/code/ephemeris.mjs::starFrame (same world frame)
 - tests/dump_reference.py → tools/fit_moons.py::equinoctial (executes the file up to there)
 - examples/render.sh → tests/render.py (argument order)
+- shaders-src/view.frag::landerFoot → tests/test_view.py::lamp (place of the lander in the picture)
 - package/contents/code/events.mjs::showAt → package/contents/ui/SolarView.qml::shown (field names event, time, speed, replay)
 - package/contents/ui/main.qml::windows → package/contents/ui/WindowWatch.qml::screen; package/contents/ui/main.qml::power → package/contents/ui/PowerState.qml::onBattery (through a Loader, by name)
 - tests/session.sh → package/contents/ui/SolarView.qml::refresh (adds a log line after the line that opens it)

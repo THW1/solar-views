@@ -41,6 +41,8 @@ Item {
     property int events: 0              // 0 off, 1 show them when they happen, 2 also replay coming ones
     property int replayMinutes: 30
     property real renderScale: 1.0
+    property bool brightNights: false   // more star light and ground light at night than is real
+    property bool lander: false         // surface view: an invented lander, its lamp burns at night
     property double fixedTime: 0        // ms since epoch; > 0 freezes the clock (tests)
 
     // What is on screen now; follows view/body once the cover is closed
@@ -208,8 +210,8 @@ Item {
         property vector4d axY: root.v4(c ? c.bodyAxes[1] : zero, root.groundTop)
         property vector4d axZ: root.v4(c ? c.bodyAxes[2] : zero, c ? c.bodyScale : 0)
         property vector4d locE: root.v4(c ? c.local[0] : zero, Eph.eyeOf(root.shownBody || "io"))
-        property vector4d locN: root.v4(c ? c.local[1] : zero, 0)
-        property vector4d locU: root.v4(c ? c.local[2] : zero, 0)
+        property vector4d locN: root.v4(c ? c.local[1] : zero, root.brightNights ? 1 : 0)
+        property vector4d locU: root.v4(c ? c.local[2] : zero, root.lander ? 1 : 0)
         // starFrame rows are the world axes in ICRF, which is what the shader sums over
         property vector4d starX: root.v4(starM[0], 0)
         property vector4d starY: root.v4(starM[1], 0)

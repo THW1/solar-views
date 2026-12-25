@@ -23,6 +23,8 @@ WallpaperItem {
         body: root.configuration.Body
         dayRhythm: root.configuration.TimeMode === 1
         lookWest: root.configuration.LookWest
+        brightNights: root.configuration.Night === 1
+        lander: root.configuration.Lander
         cyclesPerDay: root.configuration.CyclesPerDay
         tourMinutes: root.configuration.TourMinutes
         maxFps: root.configuration.MaxFps

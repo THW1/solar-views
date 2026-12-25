@@ -126,6 +126,23 @@ for body in ["io", "mimas", "europa", "mars", "triton", "mercury", "ceres", "pho
     assert sum(ground)/len(ground) > 60, (body, sum(ground)/len(ground))
     v.close()
 print("landscape ok")
+# 3a. Brighter nights change the night and only the night. The lamp is in the picture on every surface, but only at night
+night = dt.datetime(2026, 12, 24, 23).timestamp()*1000
+def shot(**props):
+    v, r = make(view=0, **props); wait(lambda: r.property("ready")); v.grabWindow(); im = v.grabWindow(); v.close(); return im
+def ground_light(im): return sum(im.pixelColor(x, y).lightness() for x in range(0, 480, 8) for y in range(220, 270, 5))/600
+for body in ["mars", "gale", "titan", "hadley"]:
+    dark, light = [ground_light(shot(body=body, fixedTime=night, brightNights=b)) for b in (False, True)]
+    assert light > dark + 8, (body, dark, light)
+    a, b = [shot(body=body, fixedTime=noon, brightNights=b) for b in (False, True)]
+    assert max(abs(a.pixelColor(x, y).lightness() - b.pixelColor(x, y).lightness()) for x in range(0, 480, 5) for y in range(0, 270, 5)) <= 2, body
+def lamp(**props):                                   # warm light around the place of the lander
+    im = shot(**props); return max(im.pixelColor(x, y).red() for x in range(315, 348) for y in range(195, 262))
+for body in ["hadley", "gale", "mercury", "ceres", "phobos", "67p", "moon", "mars", "io", "europa", "ganymede", "callisto", "titan", "enceladus", "mimas", "iapetus", "miranda", "triton", "pluto", "charon"]:
+    for west in (True, False):
+        on, off = [lamp(body=body, lookWest=west, fixedTime=night, lander=l) for l in (True, False)]
+        assert on > 180 and on > off + 60, f"{body} west={west}: lamp {on}, without {off}"
+print("brighter nights and lander ok")
 # 3b. Shapes: Phobos and the comet fill the middle of the picture, with stars or gas around them, in one piece
 for body, view in [("phobos", 2), ("phobos", 1), ("67p", 1)]:
     v, r = make(body=body, view=view, fixedTime=dt.datetime(2026, 12, 25, 9).timestamp()*1000); wait(lambda: r.property("ready")); v.grabWindow()

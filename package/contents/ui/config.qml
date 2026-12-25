@@ -18,6 +18,8 @@ Kirigami.FormLayout {
     property string cfg_Body
     property alias cfg_TourMinutes: tour.value
     property alias cfg_LookWest: west.checked
+    property alias cfg_Night: night.currentIndex
+    property alias cfg_Lander: lander.checked
     property alias cfg_CyclesPerDay: cycles.value
     property alias cfg_MaxFps: fps.value
     property alias cfg_RenderScale: scale.value
@@ -65,6 +67,16 @@ Kirigami.FormLayout {
         id: west
         Kirigami.FormData.label: "Surface view:"
         text: "Look west (sunset side) instead of east"
+        enabled: view.currentIndex === 0
+    }
+    QQC2.ComboBox {
+        id: night
+        Kirigami.FormData.label: "Night:"
+        model: ["Natural", "Brighter (more light than is real)"]
+    }
+    QQC2.CheckBox {
+        id: lander
+        text: "Lander with a lamp, on the surface"
         enabled: view.currentIndex === 0
     }
     QQC2.ComboBox {

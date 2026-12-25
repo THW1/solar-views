@@ -2,7 +2,7 @@
 # === CONTEXT ===
 # Purpose:     Render SolarView.qml to PNG or JPEG at given local times; also prints frame times.
 # Constraints: Needs PySide6 and an OpenGL driver (software Mesa is enough, just slow).
-# Usage:       render.py out.png WxH view body rhythm|real 2026-12-24T17:30 [west|east] [scale]
+# Usage:       render.py out.png WxH view body rhythm|real 2026-12-24T17:30 [west|east] [scale] [bright] [lander]
 #              Several jobs: separate them with "--".
 # Related:     called by examples/render.sh (argument order)
 # === END CONTEXT ===
@@ -24,7 +24,7 @@ for out, size, view, body, mode, when, *rest in jobs:
     v = QQuickView(); v.setResizeMode(QQuickView.SizeRootObjectToView); v.resize(w, h)
     v.setInitialProperties({"fixedTime": dt.datetime.fromisoformat(when).timestamp()*1000, "body": body,
         "view": ["surface", "orbit", "hover"].index(view), "dayRhythm": mode == "rhythm",
-        "lookWest": "east" not in rest, "renderScale": next((float(r) for r in rest if r[0].isdigit()), 1.0)})
+        "lookWest": "east" not in rest, "brightNights": "bright" in rest, "lander": "lander" in rest, "renderScale": next((float(r) for r in rest if r[0].isdigit()), 1.0)})
     v.setSource(QUrl.fromLocalFile(str(qml))); v.show()
     end = time.time() + 60
     while not v.rootObject().property("ready") and time.time() < end: app.processEvents()

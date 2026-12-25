@@ -1,4 +1,4 @@
-# Solar Views 0.8
+# Solar Views 0.9
 
 Plasma 6 wallpaper that also serves as lock screen ("screensaver"): views from Mercury, the Moon, Mars and
 Phobos, Ceres, the moons of the outer planets and a comet, in real time or following your day.
@@ -13,7 +13,7 @@ Sister project: [Star Views](https://github.com/THW1/star-views), the night sky 
 
     sudo dnf install git python3-numpy python3-scipy python3-pillow
     git clone https://github.com/THW1/solar-views && cd solar-views
-    ./get_maps.sh                                      # maps, 3D shapes, landscapes, stars; run again when updating to 0.8
+    ./get_maps.sh                                      # maps, 3D shapes, landscapes, stars; run again when updating from 0.7 or older
     kpackagetool6 -t Plasma/Wallpaper -i package       # update: -u instead of -i
 
 - **Background:** right-click the desktop > Desktop and Wallpaper > Wallpaper type "Solar Views"
@@ -35,6 +35,8 @@ keeps the result, so later starts are faster.
 | Viewpoint | Surface, low orbit (0.3 radii up; higher at Phobos and the comet), hovering at a moon |
 | Body | Mercury, Ceres, Mars, Comet 67P (not hovering), Moon, Phobos, Io, Europa, Ganymede, Callisto, Mimas, Enceladus, Titan, Iapetus, Miranda, Triton, Pluto, Charon; in orbit also Earth, Jupiter, Saturn, Uranus, Neptune; the two landing sites below on the surface; or a tour |
 | Look west / east | Surface view: planet and Sun at sunset or at sunrise |
+| Night | *Natural*, or *Brighter*: several times the star light, and enough light on the ground to make out the hills. Days stay as they are |
+| Lander with a lamp | Surface view: a small lander stands in the picture, and its lamp burns at night |
 | Sky events | *When they happen*: the view switches to an event while it lasts, in real time. *Also replay*: in addition, one of the coming events every so many minutes as a time lapse of 90 seconds (not on battery) |
 | Max. frames per second | Upper limit; reached in real-time orbit or at many cycles per day; otherwise a redraw every 0.3-3 s |
 | On battery, seconds between pictures | At least this long between two redraws while on battery (default 5). Hardly visible, except in the fast real-time orbit, which then moves in steps. 0 = no limit |
@@ -87,7 +89,9 @@ total there. The times for Jupiter are those on the spot; telescopes on Earth se
 - In day rhythm the same model runs at another speed. It restarts on the 1st of each month (every midnight for
   slow moons at many cycles per day), so the *other* moons jump once then. Clock changes blend in over a day. In orbit view the camera's own orbit is locked to the clock.
 - Landscapes near the ground are invented, in the style of each moon, except at the two landing sites.
-- Night ground, stars and planetshine are brighter than a camera would show.
+- Night ground, stars and planetshine are brighter than a camera would show, even with nights set to *Natural*. *Brighter* adds
+  a faint light from one side that does not exist.
+- The lander is invented, and its lamp casts no shadows. It is about 5 m high, on the comet much smaller.
 - Titan: in realistic mode the haze hides everything from the ground. Day rhythm thins it so Saturn shows.
 - Saturn's rings are a thin line from Enceladus and Titan, which circle almost exactly in their plane. From Mimas
   they are a narrow band, and from Iapetus they open up.
