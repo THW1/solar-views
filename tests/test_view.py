@@ -72,7 +72,8 @@ v.close()
 print("body changes ok")
 
 # 2b. Pause and battery interval: how often the scene is worked out
-v, r = make(body="jupiter", view=1, cyclesPerDay=24, maxFps=20); wait(lambda: r.property("ready"))
+v, r = make(body="jupiter", view=1, cyclesPerDay=24, maxFps=20)
+wait(lambda: r.property("ready") and r.childItems()[-1].opacity() == 0)      # the first picture compiles shaders, which can take seconds
 ticks = []; r.sChanged.connect(lambda: ticks.append(time.time()))
 def count(sec):
     ticks.clear(); end = time.time() + sec

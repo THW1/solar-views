@@ -46,7 +46,7 @@ keeps the result, so later starts are faster.
 Surface views from measured ground instead of an invented one:
 
 - **Hadley Rille (Apollo 15):** on the rim of the rille. "West" looks over it to Mons Hadley Delta and the setting Sun, "east" to
-  Mons Hadley. Earth stands 63 degrees high in the south, above the picture.
+  Mons Hadley. Earth stands 55 to 71 degrees high in the south, above the picture.
 - **Gale Crater (Curiosity):** in the foothills of Mount Sharp, below Gediz Vallis. "East" looks up the mountain, "west"
   along its foot to the crater rim.
 
