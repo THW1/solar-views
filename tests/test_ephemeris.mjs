@@ -64,12 +64,15 @@ for (const [p, b] of [["mercury", "Mercury"], ["earth", "Earth"], ["mars", "Mars
     }
     console.log("total lunar eclipses reproduced:", n);
 }
+// The list of bodies names the planet of every moon
+const listed = E.bodiesFor(E.ORBIT).map(E.entry);
+for (const e of ["Moon (Earth)", "Miranda (Uranus)", "Ariel (Uranus)", "Titania (Uranus)", "Triton (Neptune)", "Charon (Pluto)", "Pluto", "Mars"]) assert(listed.includes(e), e + " not in " + listed);
 // Day rhythm: Sun is up at noon, down at midnight, near the horizon at 6 and 18, for every moon
 for (const body of E.bodiesFor(E.SURFACE)) for (const west of [true, false]) for (const day of [1, 14, 28]) {
     const at = h => E.scene(new Date(2026, 11, day, h), { body, view: E.SURFACE, dayRhythm: true, west, cyclesPerDay: 1 }, 1.78).elev;
     // A Sun far from the equator (Uranus, Pluto) lowers noon and lifts midnight; the clock must still fit
     assert(at(12) > at(9) && at(12) > at(15) && at(0) < at(3) && at(0) < at(21) && Math.abs(at(9) - at(15)) < 0.05, body + [at(0),at(6),at(12),at(18)]);
-    if (!["miranda", "pluto", "charon", "67p"].includes(body)) assert(at(12) > 0.8 && at(0) < -0.8, body + [at(0), at(12)]);
+    if (!["miranda", "ariel", "titania", "pluto", "charon", "67p"].includes(body)) assert(at(12) > 0.8 && at(0) < -0.8, body + [at(0), at(12)]);
     assert(at(12) > 0.2 && at(0) < 0, body + " has no day or no night");
 }
 // ... and simulated time never runs backwards or jumps, except at the documented restarts
@@ -119,7 +122,7 @@ for (const view of [E.SURFACE, E.ORBIT, E.HOVER]) for (const body of E.bodiesFor
         // Orbit tilt 28 deg plus a Sun up to 27 deg off the equator: at midnight at most 55 deg from straight below
         if (view === E.ORBIT) {
             const r = 1 + ((E.MOONS[body] ?? E.PLANETS[body]).alt ?? 0.3); assert(Math.abs(dist - r) < 1e-9, id);
-            if (dayRhythm && h % 24 === 0) assert(dot(s.sun, s.bodyPos) > (["uranus", "miranda", "pluto", "charon", "67p"].includes(body) ? -0.3 : 0.55)*r, "orbit midnight " + id);
+            if (dayRhythm && h % 24 === 0) assert(dot(s.sun, s.bodyPos) > (["uranus", "miranda", "ariel", "titania", "pluto", "charon", "67p"].includes(body) ? -0.3 : 0.55)*r, "orbit midnight " + id);
         }
         if (view !== E.ORBIT && E.MOONS[body]) { const [z, x, y] = onScreen(s.cam, s.planetPos); assert(z > 0 && Math.abs(x) < 0.9 && Math.abs(y) < 0.9, `planet off screen ${id} ${x} ${y}`); }
         if (view === E.HOVER) { const [z, x, y] = onScreen(s.cam, s.bodyPos); assert(z > 0 && x < 0 && x > -1 && Math.abs(y) < 1, "moon off screen " + id); }

@@ -1,4 +1,4 @@
-# Solar Views 0.9
+# Solar Views 0.10
 
 Plasma 6 wallpaper that also serves as lock screen ("screensaver"): views from Mercury, the Moon, Mars and
 Phobos, Ceres, the moons of the outer planets and a comet, in real time or following your day.
@@ -13,7 +13,7 @@ Sister project: [Star Views](https://github.com/THW1/star-views), the night sky 
 
     sudo dnf install git python3-numpy python3-scipy python3-pillow
     git clone https://github.com/THW1/solar-views && cd solar-views
-    ./get_maps.sh                                      # maps, 3D shapes, landscapes, stars; run again when updating from 0.7 or older
+    ./get_maps.sh                                      # maps, 3D shapes, landscapes, stars; run again when updating from 0.9 or older
     kpackagetool6 -t Plasma/Wallpaper -i package       # update: -u instead of -i
 
 - **Background:** right-click the desktop > Desktop and Wallpaper > Wallpaper type "Solar Views"
@@ -33,7 +33,7 @@ keeps the result, so later starts are faster.
 | Time | *Realistic*: real positions, now. *Day rhythm*: one local solar day = 24 h, noon at your noon |
 | Local days per Earth day | Day rhythm only: 1-24 cycles per day |
 | Viewpoint | Surface, low orbit (0.3 radii up; higher at Phobos and the comet), hovering at a moon |
-| Body | Mercury, Ceres, Mars, Comet 67P (not hovering), Moon, Phobos, Io, Europa, Ganymede, Callisto, Mimas, Enceladus, Titan, Iapetus, Miranda, Triton, Pluto, Charon; in orbit also Earth, Jupiter, Saturn, Uranus, Neptune; the two landing sites below on the surface; or a tour |
+| Body | Mercury, Ceres, Mars, Comet 67P (not hovering), Moon, Phobos, Io, Europa, Ganymede, Callisto, Mimas, Enceladus, Titan, Iapetus, Miranda, Ariel, Titania, Triton, Pluto, Charon; in orbit also Earth, Jupiter, Saturn, Uranus, Neptune; the two landing sites below on the surface; or a tour |
 | Look west / east | Surface view: planet and Sun at sunset or at sunrise |
 | Night | *Natural*, or *Brighter*: several times the star light, and enough light on the ground to make out the hills. Days stay as they are |
 | Lander with a lamp | Surface view: a small lander stands in the picture, and its lamp burns at night |
@@ -102,7 +102,8 @@ total there. The times for Jupiter are those on the spot; telescopes on Earth se
 - Moon: during a total lunar eclipse Earth covers the Sun, and the ground turns red. Earth sways by several degrees
   over a month, as it really does.
 - Uranus lies on its side: until its equinox around 2050 the Sun stays on one side of Miranda's sky and never gets
-  high at the landing site. Voyager 2 saw only one half of Miranda and Triton; the other half is invented.
+  high at the landing site; the same goes for Ariel and Titania. Voyager 2 saw little more than one half of Miranda, Ariel,
+  Titania and Triton; the rest is invented.
 - Pluto and Charon always show each other the same face, so each hangs still in the other's sky.
 - Phobos and Comet 67P are drawn from their measured shapes. Seen from Mars, its moons are drawn as spheres, and Deimos is no
   viewpoint.
@@ -111,6 +112,8 @@ total there. The times for Jupiter are those on the spot; telescopes on Earth se
   invented, and the rotation is the one Rosetta measured in 2014, so its phase is arbitrary.
 - Mercury: a day lasts 176 Earth days. Around its closest point to the Sun, the Sun runs backwards for about a week. Day
   rhythm therefore follows the mean Sun, and the real one is up to 1.6 hours ahead or behind.
+- Ariel shows a canyon with a smooth floor, Titania cratered ground below a long fault scarp: both kinds of landscape are in
+  Voyager's pictures, but these places are invented. Umbriel and Oberon are no viewpoints, as too little of their ground is known.
 - Ceres: the lonely mountain is modelled after Ahuna Mons, its place in the picture is invented.
 
 Largest errors 2025-2060, seen from the planet: 0.15 deg or better, except Miranda 0.26, our Moon 0.30, Mimas 0.32

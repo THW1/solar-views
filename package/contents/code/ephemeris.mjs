@@ -114,9 +114,9 @@ export const MOONS = {
     iapetus:   { planet: "saturn", r: 734.5, gm: 120.5, fov: [22, 9], terrain: 8 },
     // The Sun stands near Uranus' pole until the 2030s; a site on the lit side keeps some daylight
     miranda:   { planet: "uranus", r: 235.8, gm: 4.3, fov: [50, 40], terrain: 12, lat: -0.15 },
-    ariel:     { planet: "uranus", r: 578.9 },
+    ariel:     { planet: "uranus", r: 578.9, gm: 83.5, fov: [42, 28], terrain: 19, lat: -0.15 },
     umbriel:   { planet: "uranus", r: 584.7 },
-    titania:   { planet: "uranus", r: 788.4 },
+    titania:   { planet: "uranus", r: 788.4, gm: 226.9, fov: [30, 13], terrain: 20, lat: -0.15 },
     oberon:    { planet: "uranus", r: 761.4 },
     triton:    { planet: "neptune", r: 1353.4, gm: 1428.5, fov: [32, 15], terrain: 11 },
     charon:    { planet: "pluto", r: 606, gm: 106.1, fov: [30, 14], terrain: 14 },
@@ -131,7 +131,7 @@ export const SURFACE = 0, ORBIT = 1, HOVER = 2;
 const ORBIT_INC = 28 * RAD, ORBIT_FOV = 50;
 
 const LANDINGS = ["mercury", "moon", "mars", "phobos", "ceres", "io", "europa", "ganymede", "callisto", "mimas", "enceladus", "titan", "iapetus",
-    "miranda", "triton", "pluto", "charon", "67p"];
+    "miranda", "ariel", "titania", "triton", "pluto", "charon", "67p"];
 
 // Real landing sites: views from a measured landscape instead of an invented one. look: direction (deg from north over
 // east) for "west" and "east", chosen for the scenery with the setting or rising Sun still near; eye: height above the ground
@@ -150,6 +150,8 @@ export function bodiesFor(view) {
 }
 /** Name for people */
 export const label = name => SITES[name] ? SITES[name].name : name === "67p" ? "Comet 67P" : name[0].toUpperCase() + name.slice(1);
+/** Name in the list of bodies: a moon with its planet, as in "Triton (Neptune)" */
+export const entry = name => { const p = MOONS[name]?.planet; return label(name) + (p && name !== "pluto" ? " (" + label(p) + ")" : ""); };
 const real = name => SITES[name]?.body ?? name;
 /** Options with a landing site replaced by its body. */
 const resolve = opt => SITES[opt.body] ? Object.assign({}, opt, { body: real(opt.body), site: SITES[opt.body] }) : opt;

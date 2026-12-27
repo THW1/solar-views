@@ -26,18 +26,19 @@ GAIN = {"moon": 1.9, "phobos": 2.2, "deimos": 2.2, "mars": 1.25, "mercury": 1.3,
 def rgb(n):
     im = load(n).convert("RGB")
     return im.point(lambda v, g=GAIN.get(n, 1): min(255, round(255*((v/255)**2.2*g)**(1/2.2))))
-for n in ("mercury ceres phobos 67p moon mars io europa ganymede callisto mimas enceladus titan iapetus saturn miranda uranus neptune triton pluto charon"
+for n in ("mercury ceres phobos 67p moon mars io europa ganymede callisto mimas enceladus titan iapetus saturn miranda ariel titania uranus neptune triton pluto charon"
           " jupiter-2018 earth-night").split():
     rgb(n).save(out / f"{n.removesuffix('-2018')}.jpg", quality=88)
-# Voyager 2 saw only one half of these two; the rest of the maps is plain grey. Fill it with the known half,
-# turned upside down - invented, but Miranda's unseen half is the sunlit one until about 2050.
-for n in ("miranda", "triton"):
+# Voyager 2 saw only one half of these four; the rest of the maps is plain grey. Fill it with the known half,
+# turned upside down - invented, but around Uranus the unseen half is the sunlit one until about 2050.
+# Titania's known part ends before the equator; its copy is stretched to close the gap.
+for n in ("miranda", "ariel", "titania", "triton"):
     a = np.asarray(rgb(n), float); lum = a.mean(2)
     empty = np.abs(lum - np.median(lum[-200:])) < 1.5
     empty = np.asarray(Image.fromarray((empty*255).astype("uint8")).filter(ImageFilter.MedianFilter(9)).resize((512, 256), Image.BOX)
                        .filter(ImageFilter.GaussianBlur(5)).resize(a.shape[1::-1], Image.BILINEAR), float)/255
     empty = (np.clip(empty*2 - 0.8, 0, 1)*(np.arange(len(a)) > len(a)*0.42)[:, None])[..., None]
-    Image.fromarray((a*(1 - empty) + np.roll(a[::-1], a.shape[1]//2, 1)*empty).round().astype("uint8")).save(out / f"{n}.jpg", quality=88)
+    Image.fromarray((a*(1 - empty) + np.roll(a[(np.arange(len(a))[::-1]*(0.8 if n == "titania" else 1)).astype(int)], a.shape[1]//2, 1)*empty).round().astype("uint8")).save(out / f"{n}.jpg", quality=88)
 earth, clouds = load("earth").convert("RGB"), load("earth-clouds").convert("LA").resize(load("earth").size)
 earth.paste(clouds.getchannel("L").convert("RGB"), (0, 0), clouds.getchannel("A"))
 earth.save(out / "earth.jpg", quality=88)

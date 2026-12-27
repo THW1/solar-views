@@ -48,7 +48,7 @@ Kirigami.FormLayout {
         id: body
         readonly property var ids: Eph.bodiesFor(view.currentIndex).concat("tour")
         Kirigami.FormData.label: "Body:"
-        model: ids.map(k => k === "tour" ? "Tour through all" : Eph.label(k))
+        model: ids.map(k => k === "tour" ? "Tour through all" : Eph.entry(k))
         currentIndex: Math.max(0, ids.indexOf(ids.includes(root.cfg_Body) ? root.cfg_Body : "io"))
         // CTX: A choice by hand replaces the currentIndex binding; it is set again so that the entry still follows
         // the list, which is shorter for "surface" and "hovering" than for "orbit".

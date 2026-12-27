@@ -50,6 +50,8 @@ vec3 terrainAlbedo(int T, vec2 p, vec3 n, float h) {
     }
     if (T == 11) return mix(mix(vec3(0.52,0.40,0.36), vec3(0.80,0.76,0.74), smoothstep(0.32, 0.62, a)), vec3(0.26,0.22,0.22), 0.6*smoothstep(0.60, 0.72, fbm(p*vec2(0.3, 1.0)/900.0 + 4.0, 4) + 0.5));
     if (T == 12) return mix(vec3(0.36,0.36,0.37), vec3(0.72,0.73,0.75), 0.6*a + 0.5*(1.0 - flatness));
+    if (T == 19) return mix(vec3(0.42,0.415,0.41), vec3(0.80,0.79,0.78), 0.45*a + 0.6*(1.0 - flatness));       // bright ice on the scarps
+    if (T == 20) return mix(vec3(0.27,0.255,0.24), vec3(0.58,0.555,0.53), 0.6*a + 0.5*(1.0 - flatness));
     if (T == 13) {
         vec3 k = mix(vec3(0.72,0.66,0.57), vec3(0.88,0.84,0.77), a);
         k = mix(k, vec3(0.34,0.17,0.09), 0.85*smoothstep(0.55, 0.68, c)*smoothstep(2500.0, 9000.0, length(p)));   // tholins

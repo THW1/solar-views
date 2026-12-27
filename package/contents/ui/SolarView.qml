@@ -149,7 +149,7 @@ Item {
     // The top rows show sky only; leaving them out saves 38 % of the largest texture. Whole rows, so
     // that both passes share one pixel grid.
     // Real mountains stand higher than the invented ones.
-    property real groundPart: site ? 0.80 : 0.62
+    property real groundPart: site || shownBody === "ariel" ? 0.80 : 0.62
     readonly property int groundRows: Math.max(1, Math.round(px.height * groundPart))
     readonly property real groundTop: 1 - groundRows / px.height
     // Pass 2: visible ground, once per body, direction and size

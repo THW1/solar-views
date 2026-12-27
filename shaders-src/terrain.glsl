@@ -170,6 +170,16 @@ float terrainHeight(int T, vec2 p, int det) {
             float z = 90.0/pow(2.1, float(i)); vec2 q = p/z + float(i)*31.0; vec3 b = h3(ivec2(floor(q)), 91 + i);
             float s = 0.06 + 0.22*b.z*b.z, d = length(fract(q) - 0.5 - 0.4*(b.xy - 0.5))/s*(1.0 + 0.5*fbm(q*5.0, 3)); if (b.x*b.y < 0.14) h += z*s*0.95*sqrt(max(1.0 - d*d, 0.0))*(r0 < 420.0 ? 1.6 : 1.0);
         }
+    } else if (T == 19) {                            // Ariel: on the smooth floor of a canyon, with a groove along its middle
+        vec2 w = p + 1500.0*vec2(fbm(p/9000.0, 4), fbm(p/9000.0 + 5.0, 4)); float c = abs(w.y*0.98 + w.x*0.17 + 300.0), top = smoothstep(8700.0, 11200.0, c);
+        h = 60.0*fbm(p/2600.0, det) + 0.25*manyCraters(p, 3000.0, 0.35, min(det, 5)) - 170.0*exp(-pow((c - 500.0)/420.0, 2.0));
+        h += 1050.0*smoothstep(8700.0, 9600.0, c) + 1350.0*smoothstep(10000.0, 11200.0, c);
+        h += top*(0.7*manyCraters(p, 5200.0, 0.8, min(det, 5)) + 260.0*fbm(p/2300.0, min(det, 6))) + 420.0*top*(1.0 - smoothstep(11200.0, 17000.0, c))*(ridged(p/2600.0, 4) - 0.4);
+    } else if (T == 20) {                            // Titania: cratered ground below a long, broken fault scarp
+        vec2 w = p + 1700.0*vec2(fbm(p/8000.0, 4), fbm(p/8000.0 + 5.0, 4)); float c = abs(w.x*0.87 + w.y*0.50) - 20500.0 + 900.0*fbm(p/1700.0, 4);
+        h = 0.9*manyCraters(p, 6000.0, 0.75, min(det, 6)) + 180.0*fbm(p/3000.0, det);
+        float b = smoothstep(-0.02, 0.10, fbm(p/6000.0 + 12.0, 3));      // blocks that slid down in front of the wall
+        h += 900.0*b*smoothstep(-3600.0, -2700.0, c)*(1.0 - 0.6*smoothstep(-2700.0, -300.0, c)) + 2300.0*smoothstep(-300.0, 1500.0, c);
     } else {                                         // Mimas, Iapetus: saturated with craters
         h = manyCraters(p, 6500.0, 0.95, min(det + 1, 7)) + 330.0*fbm(p/3300.0, det) + far*1500.0*max(ridged(p/17000.0 + 1.0, 4) - 0.4, 0.0);
     }
@@ -177,9 +187,9 @@ float terrainHeight(int T, vec2 p, int det) {
     h *= mix(0.22, 1.0, T == 18 ? smoothstep(20.0, 420.0, r0)*0.7 + 0.3 : T == 17 ? smoothstep(150.0, 1500.0, r0) : smoothstep(300.0, 7000.0, r0));
     if (det <= 5) return h;                          // far tile: rubble is finer than its texels and would alias into spikes
     // Rubble and small pits; ice moons are smoother
-    float rough = T == 5 ? 0.2 : T == 2 || T == 6 || T == 11 || T == 13 ? 0.5 : 1.0;
+    float rough = T == 5 ? 0.2 : T == 2 || T == 6 || T == 11 || T == 13 || T == 19 ? 0.5 : 1.0;
     h += rough*(9.0*fbm(p/85.0 + 5.0, det) + 1.8*ridged(p/14.0, max(det - 3, 1)));
-    if (T != 5 && T != 6 && T != 1 && T != 10 && T != 11 && T != 13 && T != 18) h += (T == 2 ? 0.4 : 1.0)*manyCraters(p + 777.0, 240.0, T == 2 ? 0.2 : 0.6, clamp(det - 3, 1, 4));
+    if (T != 5 && T != 6 && T != 1 && T != 10 && T != 11 && T != 13 && T != 18) h += (T == 2 || T == 19 ? 0.4 : 1.0)*manyCraters(p + 777.0, 240.0, T == 2 || T == 19 ? 0.2 : 0.6, clamp(det - 3, 1, 4));
     return h;
 }
 

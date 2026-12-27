@@ -138,7 +138,7 @@ for body in ["mars", "gale", "titan", "hadley"]:
     assert max(abs(a.pixelColor(x, y).lightness() - b.pixelColor(x, y).lightness()) for x in range(0, 480, 5) for y in range(0, 270, 5)) <= 2, body
 def lamp(**props):                                   # warm light around the place of the lander
     im = shot(**props); return max(im.pixelColor(x, y).red() for x in range(315, 348) for y in range(195, 262))
-for body in ["hadley", "gale", "mercury", "ceres", "phobos", "67p", "moon", "mars", "io", "europa", "ganymede", "callisto", "titan", "enceladus", "mimas", "iapetus", "miranda", "triton", "pluto", "charon"]:
+for body in ["hadley", "gale", "mercury", "ceres", "phobos", "67p", "moon", "mars", "io", "europa", "ganymede", "callisto", "titan", "enceladus", "mimas", "iapetus", "miranda", "ariel", "titania", "triton", "pluto", "charon"]:
     for west in (True, False):
         on, off = [lamp(body=body, lookWest=west, fixedTime=night, lander=l) for l in (True, False)]
         assert on > 180 and on > off + 60, f"{body} west={west}: lamp {on}, without {off}"
@@ -162,8 +162,8 @@ print("missing map ok")
 # 4. No mountain may reach the rows left out of the ground map
 import itertools
 from PySide6.QtGui import QImage
-for (w, h), body, west in itertools.product([(960, 270), (480, 300), (300, 480)], ["hadley", "gale", "mercury", "ceres", "phobos", "67p", "moon", "mars", "io", "europa", "ganymede", "callisto", "titan", "enceladus", "mimas", "iapetus", "miranda", "triton", "pluto", "charon"], [True, False]):
-    pics = []; share = 0.80 if body in ("hadley", "gale") else 0.62        # as in SolarView.qml::groundPart
+for (w, h), body, west in itertools.product([(960, 270), (480, 300), (300, 480)], ["hadley", "gale", "mercury", "ceres", "phobos", "67p", "moon", "mars", "io", "europa", "ganymede", "callisto", "titan", "enceladus", "mimas", "iapetus", "miranda", "ariel", "titania", "triton", "pluto", "charon"], [True, False]):
+    pics = []; share = 0.80 if body in ("hadley", "gale", "ariel") else 0.62        # as in SolarView.qml::groundPart
     for part in [1.0, share]:
         v = QQuickView(); v.setResizeMode(QQuickView.SizeRootObjectToView); v.resize(w, h)
         v.setInitialProperties(dict(body=body, view=0, lookWest=west, fixedTime=noon, groundPart=part)); v.setSource(QUrl.fromLocalFile(str(qml))); v.show()
